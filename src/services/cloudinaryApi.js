@@ -78,20 +78,32 @@ export async function deleteImage(publicId) {
 }
 
 /**
- * Replace an existing image: uploads new one and removes old one
+ * Replace an existing image: uploads new one FIRST, and if upload succeeds, removes old one
  * @param {File|Blob} newFile
  * @param {string} oldPublicId
  * @returns {Promise<{ url: string, publicId: string }>}
  */
 export async function replaceImage(newFile, oldPublicId) {
-  if (oldPublicId) {
+  if (!newFile) throw new Error("No new file provided for replacement");
+
+  // 1. Upload new image first
+  const newUpload = await uploadImage(newFile);
+
+  // If upload failed, do NOT delete old image
+  if (newUpload.error || !newUpload.url) {
+    throw new Error(newUpload.error || "Failed to upload replacement image to Cloudinary");
+  }
+
+  // 2. If new upload succeeded, safely delete the old image from Cloudinary
+  if (oldPublicId && typeof oldPublicId === "string" && !oldPublicId.startsWith("local-") && !oldPublicId.startsWith("blob:")) {
     try {
       await deleteImage(oldPublicId);
     } catch (e) {
-      console.warn("Could not delete old image:", e);
+      console.warn("Could not delete old image after successful upload:", e);
     }
   }
-  return uploadImage(newFile);
+
+  return newUpload;
 }
 
 /**

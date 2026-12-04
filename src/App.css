@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+@theme inline {
   /* Alfa Care Brand Colors */
   --color-alfa-green: #88a531;
   --color-alfa-hover: #738f25;
@@ -18,10 +18,11 @@
   --color-secondary-color: #111827;
   --color-accent: #bdd342;
 
-  /* Backgrounds */
-  --color-background: #0B0C10;
-  --color-surface: #111827;
-  --color-card: #1F2937;
+  /* Theme-aware Dynamic Surfaces & Text */
+  --color-background: var(--theme-bg);
+  --color-surface: var(--theme-surface);
+  --color-card: var(--theme-card);
+  --color-hover-color: var(--theme-hover);
 
   /* Eye-friendly Dark Mode Palette */
   --color-dark-bg: #0f141c;
@@ -30,12 +31,13 @@
   --color-dark-border: #243142;
 
   /* Text */
-  --color-text-primary: #F9FAFB;
-  --color-text-secondary: #9CA3AF;
-  --color-text-muted: #6B7280;
+  --color-text-primary: var(--theme-text-primary);
+  --color-text-secondary: var(--theme-text-secondary);
+  --color-text-muted: var(--theme-text-muted);
+  --color-hover-text: var(--theme-hover-text);
 
   /* Border */
-  --color-border: #374151;
+  --color-border: var(--theme-border);
 
   /* States */
   --color-success: #88a531;
@@ -58,6 +60,30 @@
   --alfa-green-dark: #556e17;
   --alfa-green-soft: #f4f8eb;
   --alfa-green-border: #d6e5a8;
+
+  /* Light Mode Tokens */
+  --theme-bg: #f8fafc;
+  --theme-surface: #ffffff;
+  --theme-card: #ffffff;
+  --theme-hover: #eef4df;
+  --theme-border: #e5e7eb;
+  --theme-text-primary: #111827;
+  --theme-text-secondary: #4b5563;
+  --theme-text-muted: #6b7280;
+  --theme-hover-text: #374151;
+}
+
+.dark {
+  /* Eye-friendly Dark Mode Tokens */
+  --theme-bg: #0f141c;
+  --theme-surface: #141b24;
+  --theme-card: #182230;
+  --theme-hover: #24321c;
+  --theme-border: #243142;
+  --theme-text-primary: #f9fafb;
+  --theme-text-secondary: #d1d5db;
+  --theme-text-muted: #9ca3af;
+  --theme-hover-text: #e5e7eb;
 }
 
 /* Base Body Styles */

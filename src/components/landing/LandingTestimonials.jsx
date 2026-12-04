@@ -1,37 +1,26 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
+import { useLandingContent } from "@/context/LandingContentContext";
 
 export default function LandingTestimonials() {
-  const { t, dir } = useI18n();
-  const [activeIndex, setActiveIndex] = useState(1);
+  const { t, dir, locale = "ar" } = useI18n();
+  const { testimonials: testimonialsData } = useLandingContent();
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  const testimonials = [
-    {
-      id: 1,
-      image: "/Client-1.png",
-      name: t("landing.testimonials.items.client1.name") || "ميزة السعيد",
-      text:
-        t("landing.testimonials.items.client1.text") ||
-        "فريق محترف جداً ويهتم بأدق التفاصيل، بعد فترة كبيرة في مرونة عضلاتي وتحسن وضعيتي.",
-    },
-    {
-      id: 2,
-      image: "/Client-2.png",
-      name: t("landing.testimonials.items.client2.name") || "أ. أحمد مصطفى",
-      text:
-        t("landing.testimonials.items.client2.text") ||
-        "كنت أعاني من آلام شديدة في الظهر بسبب الجلوس الطويل على المكتب، وبعد عدة جلسات علاج طبيعي، شعرت بتحسن كبير في الحركة وانخفاض الألم بشكل ملحوظ. شكراً للفريق الرائع!",
-    },
-    {
-      id: 3,
-      image: "/Client-3.png",
-      name: t("landing.testimonials.items.client3.name") || "أ. سارة فاروق",
-      text:
-        t("landing.testimonials.items.client3.text") ||
-        "تعرضت لإصابة في الركبة أثناء ممارسة الرياضة، لكن بفضل الجلسات المنتظمة والمتابعة المستمرة بدأت أتحسن بشكل ملحوظ.",
-    },
-  ];
+  const rawTestimonials = testimonialsData?.items || [];
+  const testimonials = rawTestimonials.map((item, idx) => ({
+    id: item.id || idx + 1,
+    image: item.image || "/Client-1.png",
+    name: typeof item.name === "object" ? item.name[locale] || item.name.ar || "" : item.name,
+    text: typeof item.text === "object" ? item.text[locale] || item.text.ar || "" : item.text,
+  }));
+
+  const sectionTitle =
+    testimonialsData?.title?.[locale] ||
+    testimonialsData?.title?.ar ||
+    t("landing.testimonials.title") ||
+    "تقييمات العملاء";
 
   const getOffset = (index) => {
     let offset = index - activeIndex;
@@ -53,7 +42,7 @@ export default function LandingTestimonials() {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="mb-8 text-center text-3xl font-extrabold text-black dark:text-white sm:mb-9 sm:text-[34px]"
         >
-          {t("landing.testimonials.title") || "تقييمات العملاء"}
+          {sectionTitle}
         </motion.h2>
 
         {/* Testimonials Carousel */}

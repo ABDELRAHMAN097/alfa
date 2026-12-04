@@ -22,27 +22,39 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { auth, db } from "@/config/firebase";
+import { getSearchFields } from "@/services/userUtils";
 
 // DEMO ACCOUNTS for instant testing / fallback
 export const DEMO_USERS = {
+  super_admin: {
+    uid: "demo-super-admin-01",
+    email: "superadmin@alfacare.com",
+    displayName: "المدير العام (Super Admin)",
+    name: "المدير العام (Super Admin)",
+    role: "super_admin",
+    phone: "01000000001",
+  },
   admin: {
     uid: "demo-admin-01",
     email: "admin@alfacare.com",
-    displayName: "د. أحمد ممدوح (مدير المركز)",
+    displayName: "د. أحمد ممدوح (Admin)",
+    name: "د. أحمد ممدوح (Admin)",
     role: "admin",
     phone: "01012345678",
   },
   doctor: {
     uid: "demo-doctor-01",
     email: "doctor@alfacare.com",
-    displayName: "د. سارة عادل (استشاري تأهيل)",
-    role: "admin",
+    displayName: "د. سارة محمود (Doctor)",
+    name: "د. سارة محمود (Doctor)",
+    role: "doctor",
     phone: "01123456789",
   },
   patient: {
     uid: "demo-patient-01",
     email: "patient@alfacare.com",
-    displayName: "محمد كريم (مريض)",
+    displayName: "محمد كريم (مريض - ممنوع من الداشبورد)",
+    name: "محمد كريم",
     role: "customer",
     phone: "01234567890",
   },
@@ -61,6 +73,7 @@ export async function registerWithEmail({ name, email, password, phone }) {
     // Save profile to Firestore
     try {
       const userDocRef = doc(db, "users", user.uid);
+      const searchFields = getSearchFields({ name, email, phone: phone || "" });
       await setDoc(
         userDocRef,
         {
@@ -69,6 +82,7 @@ export async function registerWithEmail({ name, email, password, phone }) {
           email,
           phone: phone || "",
           role: "customer",
+          ...searchFields,
           createdAt: serverTimestamp(),
         },
         { merge: true }
@@ -98,24 +112,32 @@ export async function registerWithEmail({ name, email, password, phone }) {
  * Login with Email & Password
  */
 export async function loginWithEmail(email, password) {
-  // Check demo credentials shortcut
   const cleanEmail = email.trim().toLowerCase();
-  if (
-    cleanEmail === "admin@alfacare.com" ||
-    cleanEmail === "demo@alfacare.com" ||
-    password === "alfa123456" ||
-    password === "123456"
-  ) {
-    const demoUser = DEMO_USERS.admin;
-    localStorage.setItem("talep_user", JSON.stringify(demoUser));
+
+  // Check demo credentials shortcut for all roles
+  let matchedDemoUser = null;
+  if (cleanEmail === "superadmin@alfacare.com") {
+    matchedDemoUser = DEMO_USERS.super_admin;
+  } else if (cleanEmail === "admin@alfacare.com") {
+    matchedDemoUser = DEMO_USERS.admin;
+  } else if (cleanEmail === "doctor@alfacare.com") {
+    matchedDemoUser = DEMO_USERS.doctor;
+  } else if (cleanEmail === "patient@alfacare.com") {
+    matchedDemoUser = DEMO_USERS.patient;
+  } else if (password === "alfa123456" || password === "123456") {
+    matchedDemoUser = DEMO_USERS.super_admin;
+  }
+
+  if (matchedDemoUser) {
+    localStorage.setItem("talep_user", JSON.stringify(matchedDemoUser));
     localStorage.setItem("token", "demo-token-" + Date.now());
     return {
       user: {
-        uid: demoUser.uid,
-        email: demoUser.email,
-        displayName: demoUser.displayName,
+        uid: matchedDemoUser.uid,
+        email: matchedDemoUser.email,
+        displayName: matchedDemoUser.displayName,
       },
-      profile: demoUser,
+      profile: matchedDemoUser,
     };
   }
 
@@ -216,11 +238,19 @@ export async function signInWithGoogle() {
       const userDocRef = doc(db, "users", user.uid);
       const snap = await getDoc(userDocRef);
       if (!snap.exists()) {
+        const displayName = user.displayName || "مستخدم ألفا كير";
+        const searchFields = getSearchFields({
+          name: displayName,
+          email: user.email || "",
+          phone: user.phoneNumber || "",
+        });
         await setDoc(userDocRef, {
           uid: user.uid,
-          name: user.displayName || "مستخدم ألفا كير",
+          name: displayName,
           email: user.email,
+          phone: user.phoneNumber || "",
           role: "customer",
+          ...searchFields,
           createdAt: serverTimestamp(),
         });
       }

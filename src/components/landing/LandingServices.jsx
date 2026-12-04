@@ -2,55 +2,40 @@ import { useRef } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
+import { useLandingContent } from "@/context/LandingContentContext";
 
 export default function LandingServices() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale = "ar" } = useI18n();
+  const { services: servicesData } = useLandingContent();
   const servicesRef = useRef(null);
 
-  const services = [
-    {
-      image: "/Layer 1.png",
-      title:
-        t("landing.services.items.backJoint.title") ||
-        "علاج ألم الظهر والمفاصل",
-      description:
-        t("landing.services.items.backJoint.desc") ||
-        "حلول فعالة للتخلص من آلام العمود الفقري والركبة والمفاصل المختلفة.",
-    },
-    {
-      image: "/Layer 2.png",
-      title:
-        t("landing.services.items.corrective.title") ||
-        "تمارين تصحيحية وتأهيلية",
-      description:
-        t("landing.services.items.corrective.desc") ||
-        "خطط تمارين مخصصة لتحسين وضعية الجسم وتقليل المشاكل العضلية والمفصلية.",
-    },
-    {
-      image: "/Layer 3.png",
-      title: t("landing.services.items.manual.title") || "العلاج اليدوي",
-      description:
-        t("landing.services.items.manual.desc") ||
-        "تقنيات متخصصة لتخفيف الألم وتحسين الحركة والوظائف العضلية.",
-    },
-    {
-      image: "/Layer 4.png",
-      title:
-        t("landing.services.items.rehab.title") ||
-        "إعادة التأهيل بعد الإصابات",
-      description:
-        t("landing.services.items.rehab.desc") ||
-        "نساعدك على التعافي بعد الإصابات الرياضية أو الحوادث لضمان عودتك لحياتك الطبيعية.",
-    },
-    {
-      image: "/Layer 5.png",
-      title:
-        t("landing.services.items.general.title") || "العلاج الطبيعي العام",
-      description:
-        t("landing.services.items.general.desc") ||
-        "نقدم خدمات علاج طبيعي شاملة للحفاظ على صحتك البدنية.",
-    },
+  const DEFAULT_IMAGES = [
+    "/Layer 1.png",
+    "/Layer 2.png",
+    "/Layer 3.png",
+    "/Layer 4.png",
+    "/Layer 5.png",
   ];
+
+  const rawServices = servicesData?.items || [];
+  const services = rawServices.map((item, idx) => ({
+    id: item.id || idx + 1,
+    image: item.image || DEFAULT_IMAGES[idx % DEFAULT_IMAGES.length],
+    title: typeof item.title === "object" ? item.title[locale] || item.title.ar || "" : item.title,
+    description: typeof item.desc === "object" ? item.desc[locale] || item.desc.ar || "" : item.desc,
+  }));
+
+  const sectionTitle =
+    servicesData?.title?.[locale] ||
+    servicesData?.title?.ar ||
+    t("landing.services.title") ||
+    "خدماتنا";
+
+  const allServicesText =
+    servicesData?.allServicesText?.[locale] ||
+    servicesData?.allServicesText?.ar ||
+    t("landing.services.allServices") ||
+    "كل الخدمات";
 
   const scrollServices = (direction) => {
     servicesRef.current?.scrollBy({
@@ -104,7 +89,7 @@ export default function LandingServices() {
               href="#all-services"
               className="flex h-[35px] items-center justify-center bg-[#EEEEEE] dark:bg-gray-800 px-3 text-sm font-semibold text-gray-700 dark:text-gray-200 transition hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xs"
             >
-              {t("landing.services.allServices") || "كل الخدمات"}
+              {allServicesText}
             </motion.a>
           </div>
 
@@ -113,7 +98,7 @@ export default function LandingServices() {
             className="shrink-0 text-3xl font-extrabold text-black dark:text-white sm:text-[34px]"
             dir={dir}
           >
-            {t("landing.services.title") || "خدماتنا"}
+            {sectionTitle}
           </h2>
         </motion.div>
 

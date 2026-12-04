@@ -64,3 +64,47 @@ export const verifyCodeSchema = Yup.object({
     .matches(/^[0-9]+$/, "يجب أن يحتوي الرمز على أرقام فقط")
     .required("رمز التحقق مطلوب"),
 });
+
+export const EGYPTIAN_PHONE_REGEX = /^(01[0125][0-9]{8}|\+?201[0125][0-9]{8})$/;
+
+export const getDoctorApplicationSchema = (isArabic = true) =>
+  Yup.object({
+    email: Yup.string()
+      .trim()
+      .email(
+        isArabic ? "البريد الإلكتروني غير صحيح" : "Invalid email address"
+      )
+      .required(
+        isArabic ? "البريد الإلكتروني مطلوب" : "Email is required"
+      ),
+    phone: Yup.string()
+      .transform((value) => (value ? value.replace(/[\s-]/g, "") : ""))
+      .matches(
+        EGYPTIAN_PHONE_REGEX,
+        isArabic
+          ? "رقم التليفون غير صحيح (مثال: 01012345678)"
+          : "Invalid phone number (e.g. 01012345678)"
+      )
+      .required(
+        isArabic ? "رقم التليفون مطلوب" : "Phone number is required"
+      ),
+    message: Yup.string()
+      .trim()
+      .min(
+        10,
+        isArabic
+          ? "الرسالة يجب أن تكون 10 أحرف على الأقل"
+          : "Message must be at least 10 characters"
+      )
+      .max(
+        2000,
+        isArabic
+          ? "الرسالة يجب ألا تتجاوز 2000 حرف"
+          : "Message cannot exceed 2000 characters"
+      )
+      .required(
+        isArabic
+          ? "نص الرسالة أو طلب التوظيف مطلوب"
+          : "Application message is required"
+      ),
+  });

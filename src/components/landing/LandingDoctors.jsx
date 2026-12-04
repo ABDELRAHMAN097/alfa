@@ -2,44 +2,38 @@ import { useRef } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
+import { useLandingContent } from "@/context/LandingContentContext";
 
 export default function LandingDoctors() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale = "ar" } = useI18n();
+  const { doctors: doctorsData } = useLandingContent();
   const doctorsRef = useRef(null);
 
-  const doctors = [
-    {
-      id: 1,
-      image: "/mohamadHadad.png",
-      name: t("landing.doctors.items.hadad.name") || "د. محمد حداد",
-      specialty:
-        t("landing.doctors.items.hadad.specialty") ||
-        "أخصائي علاج طبيعي متخصص بالجلف وتشوهات العمود الفقري",
-    },
-    {
-      id: 2,
-      image: "/abdelkhalek.png",
-      name: t("landing.doctors.items.mansour.name") || "د. عبدالخالق منصور",
-      specialty:
-        t("landing.doctors.items.mansour.specialty") || "خبير إصابات الكتف",
-    },
-    {
-      id: 3,
-      image: "/omarelshaf3y.png",
-      name: t("landing.doctors.items.shafey.name") || "د. عمر الشافعي",
-      specialty:
-        t("landing.doctors.items.shafey.specialty") ||
-        "خبير إصابات وتشوهات العمود الفقري",
-    },
-    {
-      id: 4,
-      image: "/mohamedHelme.png",
-      name: t("landing.doctors.items.helmy.name") || "د. محمد حلمي",
-      specialty:
-        t("landing.doctors.items.helmy.specialty") ||
-        "استشاري العلاج الطبيعي لحالات العمود الفقري",
-    },
-  ];
+  const rawDoctors = doctorsData?.items || [];
+  const doctors = rawDoctors.map((doc, idx) => ({
+    id: doc.id || idx + 1,
+    image: doc.image || "/mohamadHadad.png",
+    name: typeof doc.name === "object" ? doc.name[locale] || doc.name.ar || "" : doc.name,
+    specialty: typeof doc.specialty === "object" ? doc.specialty[locale] || doc.specialty.ar || "" : doc.specialty,
+  }));
+
+  const bannerTitle =
+    doctorsData?.bannerTitle?.[locale] ||
+    doctorsData?.bannerTitle?.ar ||
+    t("landing.doctors.bannerTitle") ||
+    "احجز موعد الآن";
+
+  const bannerDesc =
+    doctorsData?.bannerDesc?.[locale] ||
+    doctorsData?.bannerDesc?.ar ||
+    t("landing.doctors.bannerDesc") ||
+    "احجز جلستك من الموقع\nووفر الوقت على نفسك!";
+
+  const allDoctorsText =
+    doctorsData?.allDoctorsText?.[locale] ||
+    doctorsData?.allDoctorsText?.ar ||
+    t("landing.doctors.allDoctors") ||
+    "كل الدكاترة";
 
   const handleScroll = (direction) => {
     doctorsRef.current?.scrollBy({
@@ -89,7 +83,7 @@ export default function LandingDoctors() {
               href="#all-doctors"
               className="flex h-[35px] shrink-0 items-center bg-[#EEEEEE] dark:bg-gray-800 px-3 text-sm font-semibold text-gray-700 dark:text-gray-200 transition hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xs"
             >
-              {t("landing.doctors.allDoctors") || "كل الدكاترة"}
+              {allDoctorsText}
             </motion.a>
           </motion.div>
 
@@ -155,12 +149,11 @@ export default function LandingDoctors() {
 
           <div className="relative z-10 text-white" dir={dir}>
             <h2 className="mb-2 text-xl font-extrabold sm:text-[22px]">
-              {t("landing.doctors.bannerTitle") || "احجز موعد الآن"}
+              {bannerTitle}
             </h2>
 
             <p className="text-xs leading-[1.8] font-medium text-white/90 whitespace-pre-line">
-              {t("landing.doctors.bannerDesc") ||
-                "احجز جلستك من الموقع\nووفر الوقت على نفسك!"}
+              {bannerDesc}
             </p>
           </div>
         </motion.div>

@@ -2,6 +2,7 @@ import { FiMapPin, FiPhone, FiClock } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
+import { useLandingContent } from "@/context/LandingContentContext";
 
 const branchCardVariants = {
   hidden: { opacity: 0, y: 30 },
@@ -13,9 +14,12 @@ const branchCardVariants = {
 };
 
 export default function LandingBranches() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { content } = useLandingContent();
+  const lang = locale === "en" ? "en" : "ar";
+  const branchData = content?.branches || {};
 
-  const branches = [
+  const defaultBranches = [
     {
       city: t("landing.branches.items.nasrCity.city") || "القاهرة",
       name: t("landing.branches.items.nasrCity.name") || "فرع مدينة نصر",
@@ -90,6 +94,20 @@ export default function LandingBranches() {
     },
   ];
 
+  const branches = branchData.items && branchData.items.length > 0
+    ? branchData.items.map((b) => ({
+        city: b.city?.[lang] || b.city?.ar || "",
+        name: b.name?.[lang] || b.name?.ar || "",
+        address: b.address?.[lang] || b.address?.ar || "",
+        hours: b.hours?.[lang] || b.hours?.ar || "",
+        phone: b.phone || "15662",
+        whatsapp: b.whatsapp || "201026116087",
+      }))
+    : defaultBranches;
+
+  const sectionTitle = branchData?.title?.[lang] || t("landing.branches.title") || "أقرب مما تتخيل.. فروعنا تغطي محافظات مصر";
+  const sectionDesc = branchData?.desc?.[lang] || t("landing.branches.desc") || "مجهزة بأحدث التقنيات الطبية لاستقبالكم طوال أيام الأسبوع وتوفير أعلى سبل الراحة.";
+
   return (
     <section
       id="branches"
@@ -114,12 +132,10 @@ export default function LandingBranches() {
             {t("landing.branches.badge") || "فروعنا في مصر"}
           </motion.span>
           <h2 className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">
-            {t("landing.branches.title") ||
-              "أقرب مما تتخيل.. فروعنا تغطي محافظات مصر"}
+            {sectionTitle}
           </h2>
           <p className="mt-4 text-base text-gray-600 dark:text-gray-300 leading-relaxed">
-            {t("landing.branches.desc") ||
-              "مجهزة بأحدث التقنيات الطبية لاستقبالكم طوال أيام الأسبوع وتوفير أعلى سبل الراحة."}
+            {sectionDesc}
           </p>
         </motion.div>
 

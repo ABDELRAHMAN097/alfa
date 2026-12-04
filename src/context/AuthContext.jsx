@@ -1,12 +1,17 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/config/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "@/config/firebase";
 import { getUserProfile } from "@/services/profileService";
 import { logout as apiLogout } from "@/services/authService";
+import {
+  ROLES,
+  DASHBOARD_ROLES,
+  canUserAccessPage,
+  getEffectiveAllowedPages,
+} from "@/config/permissions";
 
 const AuthContext = createContext(null);
-
-const DASHBOARD_ROLES = ["admin", "super_admin", "doctor", "therapist", "driver"];
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -14,10 +19,8 @@ export function AuthProvider({ children }) {
   const [role, setRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Helper to load profile
-  const syncProfile = async (firebaseUser) => {
+  const syncProfile = useCallback(async (firebaseUser) => {
     if (!firebaseUser) {
-      // Check if there is a local demo user session
       try {
         const local = localStorage.getItem("talep_user");
         if (local) {
@@ -29,7 +32,7 @@ export function AuthProvider({ children }) {
               displayName: parsed.name || parsed.displayName,
             });
             setProfile(parsed);
-            setRole(parsed.role || "customer");
+            setRole(parsed.role || ROLES.CUSTOMER);
             return;
           }
         }
@@ -43,19 +46,18 @@ export function AuthProvider({ children }) {
 
     setUser(firebaseUser);
     try {
-      const userDoc = await getUserProfile(firebaseUser.uid);
-      const userRole = userDoc?.role || "customer";
+      const userDoc = await getUserProfile(firebaseUser.uid, firebaseUser.email);
+      const userRole = userDoc?.role || ROLES.CUSTOMER;
       setProfile(userDoc || { uid: firebaseUser.uid, email: firebaseUser.email });
       setRole(userRole);
     } catch (e) {
       console.warn("Error syncing profile:", e);
       setProfile({ uid: firebaseUser.uid, email: firebaseUser.email });
-      setRole("customer");
+      setRole(ROLES.CUSTOMER);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    // Check initial local session first
     try {
       const local = localStorage.getItem("talep_user");
       if (local) {
@@ -67,7 +69,7 @@ export function AuthProvider({ children }) {
             displayName: parsed.name || parsed.displayName,
           });
           setProfile(parsed);
-          setRole(parsed.role || "admin");
+          setRole(parsed.role || ROLES.CUSTOMER);
         }
       }
     } catch (e) {}
@@ -79,7 +81,6 @@ export function AuthProvider({ children }) {
           if (currentUser) {
             await syncProfile(currentUser);
           } else {
-            // If not in Firebase auth, check if localStorage has manual session
             const local = localStorage.getItem("talep_user");
             if (!local) {
               setUser(null);
@@ -97,37 +98,122 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }
 
-    setLoading(false);
-
     return () => unsubscribe();
-  }, []);
+  }, [syncProfile]);
 
-  const handleLogout = async () => {
+  // Real-time listener for current user's role & page permissions in Firestore
+  useEffect(() => {
+    if (!db || !user?.uid || String(user.uid).startsWith("demo-")) return;
+
+    const userDocRef = doc(db, "users", profile?.id || user.uid);
+    const unsubDoc = onSnapshot(
+      userDocRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          const merged = { id: snap.id, uid: user.uid, ...data };
+          setProfile(merged);
+          setRole(data.role || ROLES.CUSTOMER);
+        }
+      },
+      (err) => {
+        console.warn("Realtime user permissions listener warning:", err);
+      }
+    );
+
+    return () => unsubDoc();
+  }, [user?.uid, profile?.id]);
+
+  // Sync when permissions are updated locally (e.g. demo accounts)
+  useEffect(() => {
+    const handleLocalUpdate = (e) => {
+      const updated = e?.detail;
+      if (updated && updated.uid === user?.uid) {
+        setProfile(updated);
+        setRole(updated.role || ROLES.CUSTOMER);
+      }
+    };
+    window.addEventListener("alfa:user-updated", handleLocalUpdate);
+    return () => window.removeEventListener("alfa:user-updated", handleLocalUpdate);
+  }, [user?.uid]);
+
+  const handleLogout = useCallback(async () => {
     await apiLogout();
     setUser(null);
     setProfile(null);
     setRole(null);
-  };
+  }, []);
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
     if (user?.uid) {
-      const p = await getUserProfile(user.uid);
+      const p = await getUserProfile(user.uid, user.email);
       setProfile(p);
-      setRole(p?.role || "customer");
+      setRole(p?.role || ROLES.CUSTOMER);
     }
-  };
+  }, [user?.uid, user?.email]);
 
-  const canAccessDashboard = Boolean(role && DASHBOARD_ROLES.includes(role));
+  const isSuperAdmin = Boolean(user && role === ROLES.SUPER_ADMIN);
+  const isAdmin = Boolean(
+    user && (role === ROLES.ADMIN || role === ROLES.SUPER_ADMIN)
+  );
+  const isDoctor = Boolean(user && role === ROLES.DOCTOR);
+  const canAccessDashboard = Boolean(
+    user && role && DASHBOARD_ROLES.includes(role)
+  );
 
-  const value = {
-    user,
-    profile,
-    role,
-    loading,
-    canAccessDashboard,
-    logout: handleLogout,
-    refreshProfile,
-  };
+  const effectiveProfile = useMemo(
+    () => (user ? { ...profile, uid: user.uid, role } : null),
+    [user, profile, role]
+  );
+
+  const allowedPages = useMemo(
+    () => getEffectiveAllowedPages(effectiveProfile),
+    [effectiveProfile]
+  );
+
+  const canAccessPage = useCallback(
+    (pageKey) => canUserAccessPage(effectiveProfile, pageKey),
+    [effectiveProfile]
+  );
+
+  const canManageLanding = useMemo(() => {
+    if (!effectiveProfile) return false;
+    if (isSuperAdmin) return true;
+    return allowedPages.some((k) => k.startsWith("landing_"));
+  }, [effectiveProfile, isSuperAdmin, allowedPages]);
+
+  const value = useMemo(
+    () => ({
+      user,
+      profile,
+      role,
+      loading,
+      canAccessDashboard,
+      isSuperAdmin,
+      isAdmin,
+      isDoctor,
+      canManageLanding,
+      allowedPages,
+      canAccessPage,
+      logout: handleLogout,
+      refreshProfile,
+    }),
+    [
+      user,
+      profile,
+      role,
+      loading,
+      canAccessDashboard,
+      isSuperAdmin,
+      isAdmin,
+      isDoctor,
+      canManageLanding,
+      allowedPages,
+      canAccessPage,
+      handleLogout,
+      refreshProfile,
+    ]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -139,4 +225,3 @@ export function useAuth() {
   }
   return context;
 }
-

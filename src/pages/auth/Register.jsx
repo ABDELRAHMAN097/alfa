@@ -91,34 +91,34 @@ export default function Register() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="w-full max-w-md mx-auto"
+      transition={{ duration: 0.3 }}
+      className="w-full max-w-sm mx-auto"
     >
       {/* Header */}
-      <div className="text-center mb-6">
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#88a531]/15 text-[#88a531] mb-3">
-          <FiUserPlus className="h-6 w-6" />
+      <div className="text-center mb-3">
+        <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#88a531]/15 text-[#88a531] mb-1">
+          <FiUserPlus className="h-5 w-5" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+        <h1 className="text-xl sm:text-2xl font-black text-white">
           إنشاء حساب جديد
         </h1>
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-0.5 text-xs text-gray-400">
           سجل الآن لمتابعة جلسات العلاج الطبيعي وملفك الطبي
         </p>
       </div>
 
       {/* Form */}
-      <form onSubmit={formik.handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={formik.handleSubmit} noValidate className="space-y-2.5">
         {/* Full Name */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 text-right">
+          <label className="block text-[11px] font-semibold text-gray-300 mb-1 text-right">
             الاسم الكامل
           </label>
           <div className="relative">
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-              <FiUser />
+              <FiUser className="text-sm" />
             </span>
             <input
               type="text"
@@ -128,7 +128,7 @@ export default function Register() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-11 bg-gray-800/80 border rounded-xl pr-10 pl-3 text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-3 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
                 formik.touched.name && formik.errors.name
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
@@ -136,18 +136,18 @@ export default function Register() {
             />
           </div>
           {formik.touched.name && formik.errors.name && (
-            <p className="mt-1 text-xs text-red-400 text-right">{formik.errors.name}</p>
+            <p className="mt-0.5 text-[11px] text-red-400 text-right">{formik.errors.name}</p>
           )}
         </div>
 
         {/* Email */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 text-right">
+          <label className="block text-[11px] font-semibold text-gray-300 mb-1 text-right">
             البريد الإلكتروني
           </label>
           <div className="relative">
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-              <FiMail />
+              <FiMail className="text-sm" />
             </span>
             <input
               type="email"
@@ -158,7 +158,7 @@ export default function Register() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-11 bg-gray-800/80 border rounded-xl pr-10 pl-3 text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] text-right ${
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-3 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] text-right ${
                 formik.touched.email && formik.errors.email
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
@@ -166,18 +166,18 @@ export default function Register() {
             />
           </div>
           {formik.touched.email && formik.errors.email && (
-            <p className="mt-1 text-xs text-red-400 text-right">{formik.errors.email}</p>
+            <p className="mt-0.5 text-[11px] text-red-400 text-right">{formik.errors.email}</p>
           )}
         </div>
 
         {/* Phone */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 text-right">
+          <label className="block text-[11px] font-semibold text-gray-300 mb-1 text-right">
             رقم الهاتف
           </label>
           <div className="relative">
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-              <FiPhone />
+              <FiPhone className="text-sm" />
             </span>
             <input
               type="tel"
@@ -188,7 +188,7 @@ export default function Register() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-11 bg-gray-800/80 border rounded-xl pr-10 pl-3 text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] text-right ${
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-3 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] text-right ${
                 formik.touched.phone && formik.errors.phone
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
@@ -196,18 +196,18 @@ export default function Register() {
             />
           </div>
           {formik.touched.phone && formik.errors.phone && (
-            <p className="mt-1 text-xs text-red-400 text-right">{formik.errors.phone}</p>
+            <p className="mt-0.5 text-[11px] text-red-400 text-right">{formik.errors.phone}</p>
           )}
         </div>
 
         {/* Password */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 text-right">
+          <label className="block text-[11px] font-semibold text-gray-300 mb-1 text-right">
             كلمة المرور
           </label>
           <div className="relative">
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-              <FiLock />
+              <FiLock className="text-sm" />
             </span>
             <input
               type={showPassword ? "text" : "password"}
@@ -217,7 +217,7 @@ export default function Register() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-11 bg-gray-800/80 border rounded-xl pr-10 pl-10 text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-9 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
                 formik.touched.password && formik.errors.password
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
@@ -229,22 +229,22 @@ export default function Register() {
               className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400 hover:text-white transition"
               tabIndex={-1}
             >
-              {showPassword ? <FiEyeOff /> : <FiEye />}
+              {showPassword ? <FiEyeOff className="text-sm" /> : <FiEye className="text-sm" />}
             </button>
           </div>
           {formik.touched.password && formik.errors.password && (
-            <p className="mt-1 text-xs text-red-400 text-right">{formik.errors.password}</p>
+            <p className="mt-0.5 text-[11px] text-red-400 text-right">{formik.errors.password}</p>
           )}
         </div>
 
         {/* Confirm Password */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 text-right">
+          <label className="block text-[11px] font-semibold text-gray-300 mb-1 text-right">
             تأكيد كلمة المرور
           </label>
           <div className="relative">
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-              <FiLock />
+              <FiLock className="text-sm" />
             </span>
             <input
               type={showConfirmPassword ? "text" : "password"}
@@ -254,7 +254,7 @@ export default function Register() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-11 bg-gray-800/80 border rounded-xl pr-10 pl-10 text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-9 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
                 formik.touched.confirmPassword && formik.errors.confirmPassword
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
@@ -266,27 +266,27 @@ export default function Register() {
               className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400 hover:text-white transition"
               tabIndex={-1}
             >
-              {showConfirmPassword ? <FiEyeOff /> : <FiEye />}
+              {showConfirmPassword ? <FiEyeOff className="text-sm" /> : <FiEye className="text-sm" />}
             </button>
           </div>
           {formik.touched.confirmPassword && formik.errors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-400 text-right">
+            <p className="mt-0.5 text-[11px] text-red-400 text-right">
               {formik.errors.confirmPassword}
             </p>
           )}
         </div>
 
         {/* Terms Checkbox */}
-        <div className="flex items-start gap-2.5 pt-1">
+        <div className="flex items-start gap-2 pt-0.5">
           <input
             id="terms"
             name="terms"
             type="checkbox"
             checked={formik.values.terms}
             onChange={formik.handleChange}
-            className="mt-0.5 h-4 w-4 rounded border-gray-700 bg-gray-800 text-[#88a531] focus:ring-[#88a531] cursor-pointer"
+            className="mt-0.5 h-3.5 w-3.5 rounded border-gray-700 bg-gray-800 text-[#88a531] focus:ring-[#88a531] cursor-pointer"
           />
-          <label htmlFor="terms" className="text-xs text-gray-300 leading-relaxed cursor-pointer">
+          <label htmlFor="terms" className="text-[11px] text-gray-300 leading-relaxed cursor-pointer">
             أوافق على{" "}
             <span className="text-[#88a531] font-semibold underline">
               شروط الاستخدام
@@ -305,22 +305,22 @@ export default function Register() {
           whileTap={{ scale: 0.99 }}
           type="submit"
           disabled={loading}
-          className="w-full h-11 bg-[#88a531] hover:bg-[#769226] disabled:opacity-60 text-white font-bold rounded-xl shadow-md shadow-[#88a531]/25 transition cursor-pointer flex items-center justify-center gap-2 mt-2"
+          className="w-full h-10 bg-[#88a531] hover:bg-[#769226] disabled:opacity-60 text-white font-bold rounded-xl shadow-md shadow-[#88a531]/25 transition cursor-pointer flex items-center justify-center gap-2 mt-1 text-sm"
         >
           {loading ? (
-            <span className="inline-block h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <span className="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
           ) : (
             <>
-              <FiCheck className="text-lg" />
+              <FiCheck className="text-base" />
               <span>إنشاء الحساب</span>
             </>
           )}
         </motion.button>
 
         {/* Divider */}
-        <div className="relative my-4 flex items-center justify-center">
+        <div className="relative my-2 flex items-center justify-center">
           <div className="border-t border-gray-800 w-full" />
-          <span className="bg-gray-900 px-3 text-xs text-gray-500 absolute">أو</span>
+          <span className="bg-gray-900 px-2.5 text-[10px] text-gray-500 absolute">أو</span>
         </div>
 
         {/* Google Sign-in */}
@@ -328,14 +328,14 @@ export default function Register() {
           type="button"
           onClick={handleGoogleSignUp}
           disabled={googleLoading || loading}
-          className="w-full h-11 bg-gray-800 hover:bg-gray-750 border border-gray-700 rounded-xl text-sm font-semibold text-white transition flex items-center justify-center gap-2.5 cursor-pointer"
+          className="w-full h-9.5 bg-gray-800 hover:bg-gray-750 border border-gray-700 rounded-xl text-xs sm:text-sm font-semibold text-white transition flex items-center justify-center gap-2 cursor-pointer"
         >
-          <FcGoogle className="text-xl" />
+          <FcGoogle className="text-lg" />
           <span>التسجيل بواسطة Google</span>
         </button>
 
         {/* Login Link */}
-        <p className="text-center text-xs text-gray-400 pt-2">
+        <p className="text-center text-[11px] text-gray-400 pt-1">
           لديك حساب بالفعل؟{" "}
           <Link
             to={`/${locale}/login`}

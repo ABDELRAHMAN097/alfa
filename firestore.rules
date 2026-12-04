@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================
+    // Helper Security Functions
+    // =========================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userExists() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function currentUserData() {
+      return get(userDocPath()).data;
+    }
+
+    function currentUserRole() {
+      return userExists() ? currentUserData().get('role', 'customer') : 'customer';
+    }
+
+    // Standardized 3 Dashboard Roles: super_admin, admin, doctor
+    function isSuperAdmin() {
+      return isSignedIn() && currentUserRole() == 'super_admin';
+    }
+
+    function isDashboardStaff() {
+      return isSignedIn() && currentUserRole() in ['super_admin', 'admin', 'doctor'];
+    }
+
+    // Checks dynamic per-user page permissions stored on users/{uid}
+    // Supports explicit allowedPages & blockedPages set from Users Management
+    function hasPagePermission(pageKey) {
+      return isSuperAdmin() || (
+        isDashboardStaff()
+        && (!('blockedPages' in currentUserData()) || !(pageKey in currentUserData().blockedPages))
+        && (!('allowedPages' in currentUserData()) || pageKey in currentUserData().allowedPages)
+      );
+    }
+
+    // =========================
+    // Users & Roles Collection
+    // =========================
+    match /users/{userId} {
+      // Users can read their own profile; only users with 'users' permission can list/read all users
+      allow get: if isSignedIn() && (request.auth.uid == userId || hasPagePermission('users'));
+      allow list: if isSignedIn() && hasPagePermission('users');
+
+      // New users can only self-register as 'customer' with no admin/page privileges
+      allow create: if isSuperAdmin() || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.get('role', 'customer') == 'customer'
+        && !('allowedPages' in request.resource.data)
+        && !('blockedPages' in request.resource.data)
+      );
+
+      // Role & page permissions can be updated by Super Admin, or by Admin with 'users' permission (excluding super_admin)
+      // Regular users may only update their own non-privilege profile fields
+      allow update: if isSuperAdmin()
+        || (
+          hasPagePermission('users')
+          && resource.data.get('role', 'customer') != 'super_admin'
+          && request.resource.data.get('role', 'customer') != 'super_admin'
+        )
+        || (
+          isSignedIn()
+          && request.auth.uid == userId
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'allowedPages', 'blockedPages'])
+        );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================
+    // Landing Content & Settings
+    // =========================
+    match /settings/{docId} {
+      // Public visitors read landing page content
+      allow read: if true;
+
+      // Only Super Admin or users explicitly granted a Landing / Settings page permission can write
+      allow write: if isSuperAdmin()
+        || hasPagePermission('setting')
+        || hasPagePermission('landing_hero_logo')
+        || hasPagePermission('landing_quick_cards')
+        || hasPagePermission('landing_about_us')
+        || hasPagePermission('landing_services')
+        || hasPagePermission('landing_doctors')
+        || hasPagePermission('landing_testimonials')
+        || hasPagePermission('landing_branches')
+        || hasPagePermission('landing_footer');
+    }
+
+    // =========================
+    // Doctor Job Applications
+    // =========================
+    match /doctor_applications/{applicationId} {
+      // Only authenticated users can submit a job application with their own UID
+      allow create: if isSignedIn()
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.message is string;
+
+      // Only Super Admin (or explicitly granted user) can read, update status, or delete applications
+      allow read, update, delete: if hasPagePermission('landing_doctor_applications');
+    }
+
+    // =========================
+    // Wallet & Medical Reports
+    // =========================
+    match /wallet/{docId} {
+      allow read, write: if hasPagePermission('wallet');
+    }
+
+    match /reports/{docId} {
+      allow read, write: if hasPagePermission('reports');
+    }
+
+    // =========================
+    // OTP Verification Codes
+    // =========================
+    match /otp_codes/{docId} {
+      allow read, create, update: if true;
+      allow delete: if isSuperAdmin();
+    }
+  }
+}

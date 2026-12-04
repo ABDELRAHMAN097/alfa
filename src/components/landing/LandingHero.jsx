@@ -1,9 +1,15 @@
 
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
+import { useLandingContent } from "@/context/LandingContentContext";
 
 export default function LandingHero() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale = "ar" } = useI18n();
+  const { heroLogo } = useLandingContent();
+
+  const heroImage = heroLogo?.heroImageUrl || "/alfa-hero.jpg";
+  const heroTitle = heroLogo?.title?.[locale] || heroLogo?.title?.ar || t("landing.hero.title") || "ألفا كير";
+  const heroSubtitle = heroLogo?.subtitle?.[locale] || heroLogo?.subtitle?.ar || t("landing.hero.subtitle") || "أول سلسلة علاج طبيعي في مصر";
 
   return (
     <section
@@ -11,10 +17,11 @@ export default function LandingHero() {
       className="relative flex min-h-[100svh] w-full items-center overflow-hidden"
     >
       <motion.img
+        key={heroImage}
         initial={{ scale: 1.08, opacity: 0.7 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
-        src="/alfa-hero.jpg"
+        src={heroImage}
         alt="Alfa Care"
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
@@ -55,7 +62,7 @@ export default function LandingHero() {
             }}
             className="text-5xl font-extrabold text-black sm:text-6xl lg:text-8xl drop-shadow-xs"
           >
-            {t("landing.hero.title") || "ألفا كير"}
+            {heroTitle}
           </motion.h1>
 
           <motion.p
@@ -69,7 +76,7 @@ export default function LandingHero() {
             }}
             className="mt-5 text-lg font-medium text-black sm:text-xl lg:text-2xl"
           >
-            {t("landing.hero.subtitle") || "أول سلسلة علاج طبيعي في مصر"}
+            {heroSubtitle}
           </motion.p>
         </motion.div>
       </div>

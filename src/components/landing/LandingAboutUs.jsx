@@ -6,6 +6,7 @@ import {
 } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
+import { useLandingContent } from "@/context/LandingContentContext";
 
 const featureItemVariants = {
   hidden: { opacity: 0, y: 25, scale: 0.96 },
@@ -17,35 +18,26 @@ const featureItemVariants = {
   },
 };
 
-function AboutFeatures() {
-  const { t } = useI18n();
+const ICONS_MAP = {
+  booking: FiBookOpen,
+  team: FiUsers,
+  schedule: FiCalendar,
+  price: FiShield,
+};
 
-  const features = [
-    {
-      icon: FiBookOpen,
-      title: t("landing.about.features.booking.title") || "حجز سهل",
-      description:
-        t("landing.about.features.booking.desc") || "احجز موعدك في خطوات بسيطة",
-    },
-    {
-      icon: FiUsers,
-      title: t("landing.about.features.team.title") || "فريق مؤهل",
-      description:
-        t("landing.about.features.team.desc") || "أكثر من 25 عاماً من الخبرة",
-    },
-    {
-      icon: FiCalendar,
-      title: t("landing.about.features.schedule.title") || "جدول زمني مرن",
-      description:
-        t("landing.about.features.schedule.desc") || "أطباؤنا متاحون دائماً",
-    },
-    {
-      icon: FiShield,
-      title: t("landing.about.features.price.title") || "ضمان أفضل الأسعار",
-      description:
-        t("landing.about.features.price.desc") || "لا توجد خدمات مبالغ في سعرها",
-    },
-  ];
+function AboutFeatures() {
+  const { t, locale = "ar" } = useI18n();
+  const { aboutUs } = useLandingContent();
+
+  const rawFeatures = aboutUs?.features || [];
+  const features = rawFeatures.map((f, i) => {
+    const IconComponent = ICONS_MAP[f.id] || (i === 0 ? FiBookOpen : i === 1 ? FiUsers : i === 2 ? FiCalendar : FiShield);
+    return {
+      icon: IconComponent,
+      title: typeof f.title === "object" ? f.title[locale] || f.title.ar || "" : f.title,
+      description: typeof f.desc === "object" ? f.desc[locale] || f.desc.ar || "" : f.desc,
+    };
+  });
 
   return (
     <motion.div
@@ -124,7 +116,13 @@ function AboutFeatures() {
 }
 
 export default function LandingAboutUs() {
-  const { t } = useI18n();
+  const { t, locale = "ar" } = useI18n();
+  const { aboutUs } = useLandingContent();
+
+  const title = aboutUs?.title?.[locale] || aboutUs?.title?.ar || t("landing.about.title") || "إحنا مين؟";
+  const highlight = aboutUs?.highlight?.[locale] || aboutUs?.highlight?.ar || t("landing.about.highlight") || "ألفا كير 15 سنة في مصر !";
+  const desc1 = aboutUs?.desc1?.[locale] || aboutUs?.desc1?.ar || t("landing.about.desc1") || "أقوى خبراء العلاج الطبيعي معاكم بقالنا 15 سنة في 25 فرع في مصر عشان نقضي على الألم.";
+  const desc2 = aboutUs?.desc2?.[locale] || aboutUs?.desc2?.ar || t("landing.about.desc2") || "من أول مرحلة الكشف وخبراء ألفا كير بيحددولك خطة العلاج على حسب حالتك والعلاج ده بيتضمن أحدث الأجهزة وأقوى التمرينات والعلاج اليدوي على يد أفضل المتخصصين في مصر.";
 
   return (
     <section
@@ -147,22 +145,20 @@ export default function LandingAboutUs() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="mb-5 text-center text-3xl font-extrabold text-black dark:text-white sm:text-[34px]"
           >
-            {t("landing.about.title") || "إحنا مين؟"}
+            {title}
           </motion.h2>
 
           <div className="space-y-2 text-[15px] leading-[1.9] text-[#777777] dark:text-gray-300 sm:text-base">
             <p className="font-bold text-[#85A91D] dark:text-[#bdd342]">
-              {t("landing.about.highlight") || "ألفا كير 15 سنة في مصر !"}
+              {highlight}
             </p>
 
             <p>
-              {t("landing.about.desc1") ||
-                "أقوى خبراء العلاج الطبيعي معاكم بقالنا 15 سنة في 25 فرع في مصر عشان نقضي على الألم."}
+              {desc1}
             </p>
 
             <p>
-              {t("landing.about.desc2") ||
-                "من أول مرحلة الكشف وخبراء ألفا كير بيحددولك خطة العلاج على حسب حالتك والعلاج ده بيتضمن أحدث الأجهزة وأقوى التمرينات والعلاج اليدوي على يد أفضل المتخصصين في مصر."}
+              {desc2}
             </p>
           </div>
         </motion.div>
