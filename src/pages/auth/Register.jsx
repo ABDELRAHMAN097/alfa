@@ -63,7 +63,7 @@ export default function Register() {
         sendVerificationCode(values.email.trim(), "register");
 
         toast.success("تم إنشاء حسابك بنجاح في ألفا كير!");
-        navigate(`/${locale}/verify-code`, {
+        navigate(`/${locale}/login`, {
           state: { email: values.email.trim(), purpose: "register" },
         });
       } catch (error) {
