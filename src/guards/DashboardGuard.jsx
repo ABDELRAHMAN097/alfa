@@ -1,32 +1,43 @@
 import { Navigate, Outlet, useParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import AccessDenied from "@/components/common/AccessDenied";
 
 export default function DashboardGuard({ children }) {
-  const { user, canAccessDashboard, loading } = useAuth();
+  const { user, canAccessDashboard, isBlocked, authError, loading } = useAuth();
   const { locale = "ar" } = useParams();
   const isArabic = locale !== "en";
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0f141c]">
+      <div className="min-h-screen flex items-center justify-center bg-[#f6f6f0] dark:bg-[#000000]">
         <div className="flex flex-col items-center gap-3">
-          <span className="w-10 h-10 border-3 border-[#88a531] border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-semibold text-gray-500 dark:text-gray-300">
-            {isArabic
-              ? "جاري التحقق من الصلاحيات..."
-              : "Verifying permissions..."}
+          <span className="w-10 h-10 border-4 border-[#88a531] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-semibold text-gray-600 dark:text-gray-300">
+            {isArabic ? "جاري التحقق من الصلاحيات..." : "Verifying access..."}
           </p>
         </div>
       </div>
     );
   }
 
-  // Not logged in -> redirect to login
+  if (isBlocked) {
+    return (
+      <AccessDenied
+        title={isArabic ? "تم إيقاف الحساب" : "Account Disabled"}
+        message={
+          authError ||
+          (isArabic
+            ? "تم تعطيل هذا الحساب من قِبل الإدارة ولا يمكنه الدخول إلى لوحة التحكم."
+            : "This account has been disabled by the administration and cannot access the dashboard.")
+        }
+      />
+    );
+  }
+
   if (!user) {
     return <Navigate to={`/${locale}/login`} replace />;
   }
 
-  // Logged in but not in DASHBOARD_ROLES (e.g. customer) -> keep on main Landing Page
   if (!canAccessDashboard) {
     return <Navigate to={`/${locale}`} replace />;
   }

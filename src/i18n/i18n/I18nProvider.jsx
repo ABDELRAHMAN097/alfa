@@ -108,6 +108,12 @@ const I18nProvider = () => {
   const title = `${t(seoKey) || "الرئيسية"} | ألفا كير - Alfa Care`;
   const description = t(descKey);
 
+  useEffect(() => {
+    if (!isValidLocale) return;
+    document.body.classList.remove("locale-en", "locale-ar");
+    document.body.classList.add(locale === "en" ? "locale-en" : "locale-ar");
+  }, [locale, isValidLocale]);
+
   if (!isValidLocale) {
     const segments = location.pathname.split("/").filter(Boolean);
     const rest = segments.length > 1 ? `/${segments.slice(1).join("/")}` : "";
@@ -118,14 +124,6 @@ const I18nProvider = () => {
       />
     );
   }
-
-  useEffect(() => {
-    document.body.classList.remove("locale-en", "locale-ar");
-
-    document.body.classList.add(
-        locale === "en" ? "locale-en" : "locale-ar"
-    );
-}, [locale]);
 
   return (
     <I18nContext.Provider

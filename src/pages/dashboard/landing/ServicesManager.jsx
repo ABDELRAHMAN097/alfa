@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiSave, FiRefreshCw, FiPlus, FiTrash2, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
 
-export default function ServicesManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const services = content?.services || {};
-
+function ServicesEditor({ services, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     title: { ar: services.title?.ar || "خدماتنا", en: services.title?.en || "Our Services" },
     allServicesText: { ar: services.allServicesText?.ar || "كل الخدمات", en: services.allServicesText?.en || "All Services" },
@@ -14,12 +11,6 @@ export default function ServicesManager() {
   });
 
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.services) {
-      setFormData(content.services);
-    }
-  }, [content?.services]);
 
   const handleItemChange = (index, field, lang, value) => {
     setFormData((prev) => {
@@ -308,5 +299,19 @@ export default function ServicesManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function ServicesManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const services = content?.services || {};
+  return (
+    <ServicesEditor
+      key={JSON.stringify(services)}
+      services={services}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

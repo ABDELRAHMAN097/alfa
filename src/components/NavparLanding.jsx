@@ -10,7 +10,6 @@ import {
   FiLayout,
   FiChevronDown,
   FiAlertTriangle,
-  FiShield,
 } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-toastify";

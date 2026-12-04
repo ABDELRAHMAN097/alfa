@@ -2,34 +2,56 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/i18n/i18n/context";
 import { useLandingContent } from "@/context/LandingContentContext";
+import { normalizeTestimonialsSection } from "@/services/landingContentService";
 
 export default function LandingTestimonials() {
   const { t, dir, locale = "ar" } = useI18n();
   const { testimonials: testimonialsData } = useLandingContent();
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const rawTestimonials = testimonialsData?.items || [];
-  const testimonials = rawTestimonials.map((item, idx) => ({
+  const normalizedSection = normalizeTestimonialsSection(testimonialsData);
+  const visibleItems = normalizedSection.items.filter(
+    (item) => item.visible !== false
+  );
+
+  const testimonials = visibleItems.map((item, idx) => ({
     id: item.id || idx + 1,
     image: item.image || "/Client-1.png",
-    name: typeof item.name === "object" ? item.name[locale] || item.name.ar || "" : item.name,
-    text: typeof item.text === "object" ? item.text[locale] || item.text.ar || "" : item.text,
+    name: item.name?.[locale] || item.name?.ar || "",
+    text:
+      item.text?.[locale] ||
+      item.text?.ar ||
+      item.review?.[locale] ||
+      item.review?.ar ||
+      "",
+    rating: item.rating || 5,
   }));
 
+  const safeActiveIndex =
+    testimonials.length > 0 ? activeIndex % testimonials.length : 0;
+
   const sectionTitle =
-    testimonialsData?.title?.[locale] ||
-    testimonialsData?.title?.ar ||
+    normalizedSection.title?.[locale] ||
+    normalizedSection.title?.ar ||
     t("landing.testimonials.title") ||
     "تقييمات العملاء";
 
   const getOffset = (index) => {
-    let offset = index - activeIndex;
+    const total = testimonials.length;
+    if (total <= 1) return 0;
 
-    if (offset > 1) offset -= testimonials.length;
-    if (offset < -1) offset += testimonials.length;
+    let offset = index - safeActiveIndex;
+    const half = Math.floor(total / 2);
+
+    if (offset > half) offset -= total;
+    if (offset < -half) offset += total;
 
     return offset;
   };
+
+  if (testimonials.length === 0) {
+    return null;
+  }
 
   return (
     <section className="w-full overflow-hidden bg-[#F5F5F5] dark:bg-[#111721] py-14 sm:py-16 lg:py-[65px] transition-colors duration-300">
@@ -72,7 +94,7 @@ export default function LandingTestimonials() {
                     : "min(270px, calc(100vw - 40px))",
                   zIndex: isActive ? 10 : 2,
                   visibility: Math.abs(offset) > 1 ? "hidden" : "visible",
-                  pointerEvents: isActive ? "auto" : "none",
+                  pointerEvents: Math.abs(offset) > 1 ? "none" : "auto",
                 }}
                 onClick={() => !isActive && setActiveIndex(index)}
               >
@@ -121,24 +143,30 @@ export default function LandingTestimonials() {
           })}
         </div>
 
-        {/* Pagination Dots */}
-        <div className="mt-5 flex items-center justify-center gap-2">
-          {testimonials.map((item, index) => (
-            <motion.button
-              key={item.id}
-              type="button"
-              whileHover={{ scale: 1.3 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={() => setActiveIndex(index)}
-              aria-label={`Testimonial ${index + 1}`}
-              aria-current={activeIndex === index ? "true" : undefined}
-              className={`rounded-full transition-all duration-300 cursor-pointer ${
-                activeIndex === index
-                  ? "h-[9px] w-[9px] border-2 border-[#85A91D] bg-white dark:bg-gray-900"
-                  : "h-[7px] w-[7px] bg-[#A5A5A5] dark:bg-gray-600"
-              }`}
-            />
-          ))}
+        {/* Navigation Dots */}
+        <div
+          className="mt-8 flex items-center justify-center gap-2.5 sm:mt-10"
+          dir="ltr"
+        >
+          {testimonials.map((item, index) => {
+            const isActive = index === safeActiveIndex;
+
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                whileHover={{ scale: 1.3 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setActiveIndex(index)}
+                aria-label={`Testimonial ${index + 1}`}
+                className={`h-[10px] w-[10px] rounded-full transition-colors duration-300 cursor-pointer ${
+                  isActive
+                    ? "bg-[#7FA127] dark:bg-[#bdd342] scale-115 shadow-xs"
+                    : "bg-[#DCDCDC] dark:bg-gray-700 hover:bg-[#B8B8B8] dark:hover:bg-gray-600"
+                }`}
+              />
+            );
+          })}
         </div>
       </div>
     </section>

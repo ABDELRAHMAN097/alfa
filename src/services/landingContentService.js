@@ -3,6 +3,88 @@ import { db } from "@/config/firebase";
 
 const STORAGE_KEY = "alfa_landing_content_v1";
 
+/**
+ * Normalizes a bilingual object or legacy plain string into `{ ar, en }`.
+ */
+function normalizeBilingual(value, fallbackAr = "", fallbackEn = "") {
+  if (value && typeof value === "object") {
+    return {
+      ar: typeof value.ar === "string" ? value.ar : fallbackAr,
+      en: typeof value.en === "string" ? value.en : fallbackEn,
+    };
+  }
+  if (typeof value === "string" && value.trim()) {
+    return { ar: value, en: value };
+  }
+  return { ar: fallbackAr, en: fallbackEn };
+}
+
+/**
+ * Normalizes a single testimonial item while preserving any existing extra fields.
+ * Supports legacy `text`, `review`, `author`, `name`, `active`, `visible`, `rating`.
+ */
+export function normalizeTestimonialItem(item = {}, index = 0) {
+  const safeItem = item && typeof item === "object" ? item : {};
+  const rawName = safeItem.name ?? safeItem.author;
+  const rawContent = safeItem.text ?? safeItem.review;
+
+  const normalizedName = normalizeBilingual(
+    rawName,
+    `عميل ${index + 1}`,
+    `Client ${index + 1}`
+  );
+  const normalizedText = normalizeBilingual(rawContent, "", "");
+
+  const parsedRating = Number(safeItem.rating);
+  const rating =
+    Number.isFinite(parsedRating) && parsedRating >= 1 && parsedRating <= 5
+      ? Math.round(parsedRating)
+      : 5;
+
+  const visible =
+    typeof safeItem.visible === "boolean"
+      ? safeItem.visible
+      : safeItem.active !== false;
+
+  return {
+    ...safeItem,
+    id: safeItem.id ?? `testimonial_${index + 1}`,
+    image: safeItem.image || "/Client-1.png",
+    publicId: typeof safeItem.publicId === "string" ? safeItem.publicId : "",
+    name: normalizedName,
+    // Keep both `text` and `review` populated so every consumer works seamlessly
+    text: normalizedText,
+    review: normalizedText,
+    rating,
+    visible,
+  };
+}
+
+/**
+ * Normalizes the entire `testimonials` section safely.
+ */
+export function normalizeTestimonialsSection(rawSection) {
+  const section =
+    rawSection && typeof rawSection === "object" ? rawSection : {};
+  const defaultSection = DEFAULT_LANDING_CONTENT.testimonials;
+
+  const rawItems = Array.isArray(section.items)
+    ? section.items
+    : defaultSection.items;
+
+  return {
+    ...defaultSection,
+    ...section,
+    title: normalizeBilingual(
+      section.title,
+      defaultSection.title.ar,
+      defaultSection.title.en
+    ),
+    maxLimit: Number(section.maxLimit) || 20,
+    items: rawItems.map((item, idx) => normalizeTestimonialItem(item, idx)),
+  };
+}
+
 export const DEFAULT_LANDING_CONTENT = {
   heroLogo: {
     logoUrl: "/logo.png",
@@ -155,6 +237,12 @@ export const DEFAULT_LANDING_CONTENT = {
           ar: "فريق محترف جداً ويهتم بأدق التفاصيل، بعد فترة كبيرة في مرونة عضلاتي وتحسن وضعيتي.",
           en: "Very professional team with great attention to detail. Noticed massive improvement in muscle flexibility.",
         },
+        review: {
+          ar: "فريق محترف جداً ويهتم بأدق التفاصيل، بعد فترة كبيرة في مرونة عضلاتي وتحسن وضعيتي.",
+          en: "Very professional team with great attention to detail. Noticed massive improvement in muscle flexibility.",
+        },
+        rating: 5,
+        visible: true,
       },
       {
         id: 2,
@@ -165,6 +253,12 @@ export const DEFAULT_LANDING_CONTENT = {
           ar: "كنت أعاني من آلام شديدة في الظهر بسبب الجلوس الطويل على المكتب، وبعد عدة جلسات علاج طبيعي، شعرت بتحسن كبير في الحركة وانخفاض الألم بشكل ملحوظ. شكراً للفريق الرائع!",
           en: "I suffered from severe back pain due to desk work. After several sessions, I felt great improvement and significant pain reduction.",
         },
+        review: {
+          ar: "كنت أعاني من آلام شديدة في الظهر بسبب الجلوس الطويل على المكتب، وبعد عدة جلسات علاج طبيعي، شعرت بتحسن كبير في الحركة وانخفاض الألم بشكل ملحوظ. شكراً للفريق الرائع!",
+          en: "I suffered from severe back pain due to desk work. After several sessions, I felt great improvement and significant pain reduction.",
+        },
+        rating: 5,
+        visible: true,
       },
       {
         id: 3,
@@ -175,6 +269,12 @@ export const DEFAULT_LANDING_CONTENT = {
           ar: "تعرضت لإصابة في الركبة أثناء ممارسة الرياضة، لكن بفضل الجلسات المنتظمة والمتابعة المستمرة بدأت أتحسن بشكل ملحوظ.",
           en: "I had a knee injury during workouts, but regular sessions and continuous follow-up made my recovery fast and noticeable.",
         },
+        review: {
+          ar: "تعرضت لإصابة في الركبة أثناء ممارسة الرياضة، لكن بفضل الجلسات المنتظمة والمتابعة المستمرة بدأت أتحسن بشكل ملحوظ.",
+          en: "I had a knee injury during workouts, but regular sessions and continuous follow-up made my recovery fast and noticeable.",
+        },
+        rating: 5,
+        visible: true,
       },
     ],
   },
@@ -242,65 +342,98 @@ export const DEFAULT_LANDING_CONTENT = {
   },
 };
 
+function mergeLandingSections(baseContent, incomingData) {
+  if (!incomingData || typeof incomingData !== "object") {
+    return {
+      ...baseContent,
+      testimonials: normalizeTestimonialsSection(baseContent.testimonials),
+    };
+  }
+
+  const merged = { ...baseContent };
+  for (const key of Object.keys(baseContent)) {
+    if (incomingData[key] && typeof incomingData[key] === "object") {
+      merged[key] = {
+        ...baseContent[key],
+        ...incomingData[key],
+      };
+    }
+  }
+
+  merged.testimonials = normalizeTestimonialsSection(merged.testimonials);
+  return merged;
+}
+
 /**
- * Load landing content from localStorage or Firestore
+ * Load landing content from Firestore (authoritative) with localStorage fallback
  */
 export async function loadLandingContent() {
-  let content = { ...DEFAULT_LANDING_CONTENT };
+  let content = mergeLandingSections(DEFAULT_LANDING_CONTENT, null);
 
-  // 1. Try local storage cache first
+  // 1. Read local cache as initial fallback only
   try {
     const local = localStorage.getItem(STORAGE_KEY);
     if (local) {
       const parsed = JSON.parse(local);
-      content = { ...content, ...parsed };
+      content = mergeLandingSections(content, parsed);
     }
   } catch (e) {
     console.warn("Could not parse landing content from localStorage:", e);
   }
 
-  // 2. Fetch from Firestore if available
-  try {
-    if (db) {
-      const docRef = doc(db, "settings", "landing_content");
-      const snap = await getDoc(docRef);
-      if (snap.exists()) {
-        const firestoreData = snap.data();
-        content = { ...content, ...firestoreData };
-        // Sync local cache
+  // 2. Fetch authoritative state from Firestore
+  if (db) {
+    const docRef = doc(db, "settings", "landing_content");
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const firestoreData = snap.data();
+      content = mergeLandingSections(DEFAULT_LANDING_CONTENT, firestoreData);
+      try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(content));
+      } catch (storageErr) {
+        console.warn("localStorage sync warning:", storageErr);
       }
     }
-  } catch (e) {
-    console.warn("Firestore landing content load error:", e);
   }
 
   return content;
 }
 
 /**
- * Save updated landing content to localStorage and Firestore
+ * Save updated landing content to Firestore (must await and propagate failures)
+ * then update localStorage cache.
  */
-export async function saveLandingContent(newContent) {
-  // 1. Save to local storage for immediate offline/dev use
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newContent));
-  } catch (e) {
-    console.warn("localStorage save error:", e);
+export async function saveLandingContent(newContent, sectionKey = null) {
+  const normalizedContent =
+    sectionKey === "testimonials" || newContent?.testimonials
+      ? {
+          ...newContent,
+          testimonials: normalizeTestimonialsSection(newContent.testimonials),
+        }
+      : newContent;
+
+  // 1. Persist to Firestore FIRST and fail loudly if denied or offline
+  if (db) {
+    const docRef = doc(db, "settings", "landing_content");
+    const payload = sectionKey
+      ? {
+          [sectionKey]: normalizedContent[sectionKey],
+          updatedAt: serverTimestamp(),
+        }
+      : {
+          ...normalizedContent,
+          updatedAt: serverTimestamp(),
+        };
+
+    await setDoc(docRef, payload, { merge: true });
   }
 
-  // 2. Save to Firestore
+  // 2. Update localStorage cache only after Firestore succeeds
   try {
-    if (db) {
-      const docRef = doc(db, "settings", "landing_content");
-      await setDoc(docRef, {
-        ...newContent,
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
-    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizedContent));
   } catch (e) {
-    console.warn("Firestore save landing content warning:", e);
+    console.warn("localStorage save warning:", e);
   }
 
-  return newContent;
+  return normalizedContent;
 }

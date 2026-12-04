@@ -17,7 +17,9 @@ export async function getLandingPage() {
   try {
     const local = localStorage.getItem("alfa_landing_config");
     if (local) return JSON.parse(local);
-  } catch (e) {}
+  } catch {
+    // Ignore invalid JSON
+  }
 
   return null;
 }

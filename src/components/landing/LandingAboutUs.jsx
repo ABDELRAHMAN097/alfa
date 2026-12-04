@@ -26,7 +26,7 @@ const ICONS_MAP = {
 };
 
 function AboutFeatures() {
-  const { t, locale = "ar" } = useI18n();
+  const { locale = "ar" } = useI18n();
   const { aboutUs } = useLandingContent();
 
   const rawFeatures = aboutUs?.features || [];

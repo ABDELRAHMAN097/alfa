@@ -3,7 +3,6 @@ import { FiAlertTriangle, FiHome, FiRefreshCw } from "react-icons/fi";
 
 export default function RouteErrorBoundary() {
   const error = useRouteError();
-  const errorMessage = error?.statusText || error?.message || "حدث خطأ غير متوقع في الصفحة";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0b0f14] px-4 py-12">
@@ -19,7 +18,7 @@ export default function RouteErrorBoundary() {
           نعتذر عن هذا الخطأ. يمكنك إعادة المحاولة أو العودة إلى الصفحة الرئيسية.
         </p>
 
-        {process.env.NODE_ENV !== "production" && error?.message && (
+        {import.meta.env.DEV && error?.message && (
           <div className="mb-6 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 text-start text-xs font-mono text-red-600 dark:text-red-400 overflow-x-auto border border-red-200 dark:border-red-900/50">
             {error.message}
           </div>

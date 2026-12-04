@@ -6,7 +6,6 @@ import { toast } from "react-toastify";
 import { FiMail, FiKey, FiArrowRight, FiSend } from "react-icons/fi";
 
 import {
-  resetPassword,
   sendVerificationCode,
   getAuthErrorMessage,
 } from "@/services/authService";

@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiSave, FiRefreshCw, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
 
-export default function AboutUsManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const about = content?.aboutUs || {};
-
+function AboutUsEditor({ about, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     title: { ar: about.title?.ar || "إحنا مين؟", en: about.title?.en || "Who Are We?" },
     highlight: { ar: about.highlight?.ar || "ألفا كير 15 سنة في مصر !", en: about.highlight?.en || "Alfa Care 15 Years in Egypt!" },
@@ -22,12 +19,6 @@ export default function AboutUsManager() {
   });
 
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.aboutUs) {
-      setFormData(content.aboutUs);
-    }
-  }, [content?.aboutUs]);
 
   const handleFeatureChange = (index, field, lang, value) => {
     setFormData((prev) => {
@@ -352,5 +343,19 @@ export default function AboutUsManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function AboutUsManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const about = content?.aboutUs || {};
+  return (
+    <AboutUsEditor
+      key={JSON.stringify(about)}
+      about={about}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

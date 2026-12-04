@@ -70,22 +70,28 @@ export default function Users() {
   const [editingUser, setEditingUser] = useState(null);
   const [draftRole, setDraftRole] = useState(ROLES.CUSTOMER);
   const [draftAllowedPages, setDraftAllowedPages] = useState([]);
+  const [draftDisabled, setDraftDisabled] = useState(false);
   const [savingAccess, setSavingAccess] = useState(false);
+
+  const resetPagination = useCallback(() => {
+    setCurrentPage(1);
+    pageCursorsRef.current = { 1: null };
+    pageCacheRef.current.clear();
+  }, []);
 
   // Debounce search input (350ms)
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchTerm.trim());
+      const next = searchTerm.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== next) {
+          resetPagination();
+        }
+        return next;
+      });
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
-
-  // Reset pagination when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-    pageCursorsRef.current = { 1: null };
-    pageCacheRef.current.clear();
-  }, [roleFilter, debouncedSearch, searchField]);
+  }, [searchTerm, resetPagination]);
 
   // Fetch total count once per roleFilter change
   useEffect(() => {
@@ -157,7 +163,15 @@ export default function Users() {
   );
 
   useEffect(() => {
-    loadPage(currentPage);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        loadPage(currentPage);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [currentPage, loadPage]);
 
   const handleRefresh = useCallback(() => {
@@ -184,6 +198,7 @@ export default function Users() {
     setEditingUser(targetUser);
     setDraftRole(targetRole);
     setDraftAllowedPages(getEffectiveAllowedPages(targetUser));
+    setDraftDisabled(Boolean(targetUser.disabled));
   }, []);
 
   const closePermissionsModal = useCallback(() => {
@@ -234,26 +249,28 @@ export default function Users() {
   const handleSavePermissions = useCallback(async () => {
     if (!editingUser) return;
 
-    // Prevent non-super-admin from promoting to super_admin or editing super_admin
-    if (!isSuperAdmin && (editingUser.role === ROLES.SUPER_ADMIN || draftRole === ROLES.SUPER_ADMIN)) {
+    const isSelfTarget =
+      editingUser.uid === currentUser?.uid || editingUser.id === currentUser?.uid;
+
+    // Prevent non-super-admin from promoting to super_admin, editing super_admin, or editing own privileges
+    if (!isSuperAdmin && (isSelfTarget || editingUser.role === ROLES.SUPER_ADMIN || draftRole === ROLES.SUPER_ADMIN)) {
       toast.error(
         isArabic
-          ? "فقط السوبر أدمن يمكنه تعديل صلاحيات السوبر أدمن"
-          : "Only Super Admin can manage Super Admin permissions"
+          ? "فقط السوبر أدمن يمكنه تعديل صلاحيات هذا الحساب"
+          : "Only Super Admin can manage this account's permissions"
       );
       return;
     }
 
-    // Prevent currently logged in user from accidentally revoking their own super_admin role
+    // Prevent currently logged in user from accidentally revoking or disabling their own super_admin account
     if (
-      (editingUser.uid === currentUser?.uid || editingUser.id === currentUser?.uid) &&
-      editingUser.role === ROLES.SUPER_ADMIN &&
-      draftRole !== ROLES.SUPER_ADMIN
+      isSelfTarget &&
+      (draftRole !== editingUser.role || draftDisabled)
     ) {
       toast.warning(
         isArabic
-          ? "لا يمكنك خفض صلاحية حسابك الحالي بنفسك"
-          : "You cannot demote your own active Super Admin account"
+          ? "لا يمكنك خفض صلاحية حسابك الحالي أو تعطيله بنفسك"
+          : "You cannot demote or disable your own active account"
       );
       return;
     }
@@ -276,6 +293,7 @@ export default function Users() {
         role: draftRole,
         allowedPages: finalAllowed,
         blockedPages: finalBlocked,
+        disabled: isSelfTarget ? false : draftDisabled,
       });
 
       // Update local state & cache in-place to save DB reads
@@ -314,6 +332,7 @@ export default function Users() {
     editingUser,
     draftRole,
     draftAllowedPages,
+    draftDisabled,
     isSuperAdmin,
     currentUser?.uid,
     roleFilter,
@@ -425,7 +444,10 @@ export default function Users() {
             <button
               key={tab.key}
               type="button"
-              onClick={() => setRoleFilter(tab.key)}
+              onClick={() => {
+                resetPagination();
+                setRoleFilter(tab.key);
+              }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                 active
                   ? "bg-[#88a531] text-white border-[#88a531] shadow-sm"
@@ -474,7 +496,10 @@ export default function Users() {
             <select
               id="searchFieldSelect"
               value={searchField}
-              onChange={(e) => setSearchField(e.target.value)}
+              onChange={(e) => {
+                resetPagination();
+                setSearchField(e.target.value);
+              }}
               className="h-11 px-3.5 text-xs sm:text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#182230] text-gray-900 dark:text-white outline-none focus:border-[#88a531] cursor-pointer"
             >
               <option value="all">
@@ -575,7 +600,7 @@ export default function Users() {
                   const isSelf =
                     u.uid === currentUser?.uid || u.id === currentUser?.uid;
                   const canEditTarget =
-                    isSuperAdmin || u.role !== ROLES.SUPER_ADMIN;
+                    isSuperAdmin || (!isSelf && u.role !== ROLES.SUPER_ADMIN);
 
                   return (
                     <tr
@@ -609,6 +634,11 @@ export default function Users() {
                               {isSelf && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#88a531]/15 text-[#6d8722] dark:text-[#c2d547]">
                                   {isArabic ? "أنت" : "You"}
+                                </span>
+                              )}
+                              {u.disabled && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400">
+                                  {isArabic ? "معطل" : "Disabled"}
                                 </span>
                               )}
                             </div>
@@ -866,6 +896,41 @@ export default function Users() {
                       );
                     })}
                   </div>
+                </div>
+
+                {/* Account Status Control */}
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#182230]">
+                  <div>
+                    <div className="text-xs font-extrabold text-gray-800 dark:text-white">
+                      {isArabic ? "حالة الحساب (تفعيل / إيقاف)" : "Account Status (Active / Disabled)"}
+                    </div>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                      {isArabic
+                        ? "عند إيقاف الحساب يتم منعه من تسجيل الدخول ولوحة التحكم فوراً."
+                        : "Disabling an account blocks dashboard access and active sessions."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      editingUser.uid === currentUser?.uid ||
+                      editingUser.id === currentUser?.uid
+                    }
+                    onClick={() => setDraftDisabled((prev) => !prev)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      draftDisabled
+                        ? "bg-red-500 text-white border-red-500"
+                        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    }`}
+                  >
+                    {draftDisabled
+                      ? isArabic
+                        ? "⛔ معطل (اضغط للتفعيل)"
+                        : "⛔ Disabled (Click to Enable)"
+                      : isArabic
+                      ? "✅ نشط (اضغط للإيقاف)"
+                      : "✅ Active (Click to Disable)"}
+                  </button>
                 </div>
 
                 {/* Page Permissions Controls */}

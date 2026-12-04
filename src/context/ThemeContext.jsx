@@ -12,7 +12,7 @@ export function ThemeProvider({ children }) {
       if (saved === "dark" || saved === "light") {
         return saved;
       }
-    } catch (e) {
+    } catch {
       // LocalStorage access might fail in private windows
     }
 
@@ -43,7 +43,9 @@ export function ThemeProvider({ children }) {
 
     try {
       localStorage.setItem(STORAGE_KEY, theme);
-    } catch (e) {}
+    } catch {
+      // Ignore storage errors
+    }
   }, [theme]);
 
   const toggleTheme = () => {
@@ -63,6 +65,7 @@ export function ThemeProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (!context) {

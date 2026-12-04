@@ -3,7 +3,8 @@ import { useAuth } from "@/context/AuthContext";
 import AccessDenied from "@/components/common/AccessDenied";
 
 export default function PagePermissionGuard({ pageKey, children }) {
-  const { user, canAccessPage, loading } = useAuth();
+  const { user, canAccessDashboard, isBlocked, authError, canAccessPage, loading } =
+    useAuth();
   const { locale = "ar" } = useParams();
   const isArabic = locale !== "en";
 
@@ -22,8 +23,26 @@ export default function PagePermissionGuard({ pageKey, children }) {
     );
   }
 
+  if (isBlocked) {
+    return (
+      <AccessDenied
+        title={isArabic ? "تم إيقاف الحساب" : "Account Disabled"}
+        message={
+          authError ||
+          (isArabic
+            ? "تم تعطيل هذا الحساب من قِبل الإدارة."
+            : "This account has been disabled by the administration.")
+        }
+      />
+    );
+  }
+
   if (!user) {
     return <Navigate to={`/${locale}/login`} replace />;
+  }
+
+  if (!canAccessDashboard) {
+    return <Navigate to={`/${locale}`} replace />;
   }
 
   if (!canAccessPage(pageKey)) {

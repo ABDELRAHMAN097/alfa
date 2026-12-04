@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiSave, FiRefreshCw, FiPlus, FiTrash2, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
 
-export default function BranchesManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const bData = content?.branches || {};
-
+function BranchesEditor({ bData, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     title: {
       ar: bData.title?.ar || "أقرب مما تتخيل.. فروعنا تغطي محافظات مصر",
@@ -20,12 +17,6 @@ export default function BranchesManager() {
   });
 
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.branches) {
-      setFormData(content.branches);
-    }
-  }, [content?.branches]);
 
   const handleBranchChange = (index, field, lang, value) => {
     setFormData((prev) => {
@@ -389,5 +380,19 @@ export default function BranchesManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function BranchesManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const bData = content?.branches || {};
+  return (
+    <BranchesEditor
+      key={JSON.stringify(bData)}
+      bData={bData}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

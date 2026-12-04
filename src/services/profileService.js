@@ -1,135 +1,143 @@
 import {
   doc,
   getDoc,
+  setDoc,
   updateDoc,
   collection,
   query,
   where,
   getDocs,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/config/firebase";
-import { DEMO_USERS } from "./authService";
 import { ROLES, normalizeRole } from "@/config/permissions";
 
-/**
- * Fetch user profile from Firestore (source of truth for real users),
- * falling back to localStorage only for offline/demo sessions.
- */
-export async function getUserProfile(uid, userEmail = null) {
-  if (!uid) return null;
+function mapResolvedProfile(docSnap, authUid) {
+  const data = docSnap.data() || {};
+  const isBlocked = Boolean(
+    data.disabled === true ||
+      data.blocked === true ||
+      data.status === "blocked" ||
+      data.status === "disabled"
+  );
 
-  // 1. Check demo users
-  for (const key of Object.keys(DEMO_USERS)) {
-    if (DEMO_USERS[key].uid === uid) {
-      return DEMO_USERS[key];
-    }
-  }
-
-  // 2. Always fetch fresh from Firestore FIRST for real Firebase users
-  try {
-    if (db) {
-      // 2a. Direct lookup by document ID == uid
-      const ref = doc(db, "users", uid);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        const data = snap.data();
-        const resolved = {
-          id: snap.id,
-          uid,
-          ...data,
-          role: normalizeRole(data.role, data.isAdmin),
-        };
-        try {
-          localStorage.setItem("talep_user", JSON.stringify(resolved));
-        } catch {}
-        return resolved;
-      }
-
-      // 2b. Fallback: Query by email (for Auto-ID docs in Firestore)
-      if (userEmail) {
-        const cleanEmail = userEmail.trim().toLowerCase();
-        const qEmail = query(
-          collection(db, "users"),
-          where("email", "==", cleanEmail)
-        );
-        const emailSnap = await getDocs(qEmail);
-        if (!emailSnap.empty) {
-          const docSnap = emailSnap.docs[0];
-          const docData = docSnap.data();
-          const resolved = {
-            id: docSnap.id,
-            uid,
-            ...docData,
-            role: normalizeRole(docData.role, docData.isAdmin),
-          };
-          try {
-            localStorage.setItem("talep_user", JSON.stringify(resolved));
-          } catch {}
-          return resolved;
-        }
-      }
-
-      // 2c. Fallback: Query by `uid` field inside Auto-ID doc
-      const qUid = query(collection(db, "users"), where("uid", "==", uid));
-      const uidSnap = await getDocs(qUid);
-      if (!uidSnap.empty) {
-        const docSnap = uidSnap.docs[0];
-        const docData = docSnap.data();
-        const resolved = {
-          id: docSnap.id,
-          uid,
-          ...docData,
-          role: normalizeRole(docData.role, docData.isAdmin),
-        };
-        try {
-          localStorage.setItem("talep_user", JSON.stringify(resolved));
-        } catch {}
-        return resolved;
-      }
-    }
-  } catch (error) {
-    console.warn("Could not fetch user profile from Firestore:", error);
-  }
-
-  // 3. Offline fallback: LocalStorage cache
-  try {
-    const saved = localStorage.getItem("talep_user");
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.uid === uid) {
-        return {
-          ...parsed,
-          role: normalizeRole(parsed.role, parsed.isAdmin),
-        };
-      }
-    }
-  } catch (e) {}
-
-  // Default fallback profile
   return {
-    uid,
-    role: ROLES.CUSTOMER,
-    name: "مستخدم ألفا كير",
+    id: docSnap.id,
+    uid: data.uid || authUid,
+    ...data,
+    role: normalizeRole(data.role, data.isAdmin),
+    isBlocked,
+    isLegacyDoc: docSnap.id !== authUid,
   };
 }
 
 /**
- * Update user profile
+ * Fetch user profile strictly from Firestore.
+ * Primary path: `users/{firebaseAuthUid}`.
+ * Legacy compatibility: read-only lookup for old Auto-ID documents matching `uid` or `email`,
+ * without deleting or destructively migrating them.
  */
-export async function updateUserProfile(uid, data) {
-  if (!uid) return;
-  try {
-    if (db) {
-      const ref = doc(db, "users", uid);
-      await updateDoc(ref, data);
-    }
-  } catch (e) {
-    console.warn("Firestore update profile failed, saving locally:", e);
+export async function getUserProfile(uid, userEmail = null) {
+  if (!uid) return null;
+
+  if (!db) {
+    return {
+      id: uid,
+      uid,
+      email: userEmail || "",
+      role: ROLES.CUSTOMER,
+      isBlocked: false,
+      isMissingDoc: true,
+    };
   }
 
+  // 1. Primary path: users/{firebaseAuthUid}
+  const primaryRef = doc(db, "users", uid);
+  const primarySnap = await getDoc(primaryRef);
+  if (primarySnap.exists()) {
+    return mapResolvedProfile(primarySnap, uid);
+  }
+
+  // 2. Legacy compatibility: query by uid field
   try {
-    const current = JSON.parse(localStorage.getItem("talep_user") || "{}");
-    const updated = { ...current, ...data };
-    localStorage.setItem("talep_user", JSON.stringify(updated));
-  } catch (e) {}
+    const qUid = query(collection(db, "users"), where("uid", "==", uid));
+    const uidSnap = await getDocs(qUid);
+    if (!uidSnap.empty) {
+      return mapResolvedProfile(uidSnap.docs[0], uid);
+    }
+  } catch (err) {
+    console.warn("Legacy uid lookup skipped:", err?.code || err?.message);
+  }
+
+  // 3. Legacy compatibility: query by email
+  if (userEmail) {
+    try {
+      const cleanEmail = userEmail.trim().toLowerCase();
+      const qEmail = query(
+        collection(db, "users"),
+        where("email", "==", cleanEmail)
+      );
+      const emailSnap = await getDocs(qEmail);
+      if (!emailSnap.empty) {
+        return mapResolvedProfile(emailSnap.docs[0], uid);
+      }
+    } catch (err) {
+      console.warn("Legacy email lookup skipped:", err?.code || err?.message);
+    }
+  }
+
+  // 4. Missing user document: safe non-privileged customer fallback
+  return {
+    id: uid,
+    uid,
+    email: userEmail || "",
+    role: ROLES.CUSTOMER,
+    name: userEmail ? userEmail.split("@")[0] : "مستخدم ألفا كير",
+    isMissingDoc: true,
+    isBlocked: false,
+  };
+}
+
+/**
+ * Update safe non-privilege profile fields on `users/{uid}`
+ */
+export async function updateUserProfile(uid, data) {
+  if (!uid || !db) return;
+
+  const safeData = { ...data };
+  delete safeData.role;
+  delete safeData.allowedPages;
+  delete safeData.blockedPages;
+  delete safeData.disabled;
+  delete safeData.blocked;
+  delete safeData.isAdmin;
+
+  const ref = doc(db, "users", uid);
+  await setDoc(
+    ref,
+    {
+      ...safeData,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+/**
+ * Update specific fields when doc already exists
+ */
+export async function patchUserProfile(docId, data) {
+  if (!docId || !db) return;
+  const safeData = { ...data };
+  delete safeData.role;
+  delete safeData.allowedPages;
+  delete safeData.blockedPages;
+  delete safeData.disabled;
+  delete safeData.blocked;
+  delete safeData.isAdmin;
+
+  await updateDoc(doc(db, "users", docId), {
+    ...safeData,
+    updatedAt: serverTimestamp(),
+  });
 }

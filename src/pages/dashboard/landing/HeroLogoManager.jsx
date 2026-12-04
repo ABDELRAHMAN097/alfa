@@ -1,14 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiUploadCloud, FiSave, FiRefreshCw, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
 import { replaceImage } from "@/services/cloudinaryApi";
-import AlfaLogo from "@/components/common/AlfaLogo";
 
-export default function HeroLogoManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const heroLogo = content?.heroLogo || {};
-
+function HeroLogoEditor({ heroLogo, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     logoUrl: heroLogo.logoUrl || "/logo.png",
     logoPublicId: heroLogo.logoPublicId || "",
@@ -27,25 +23,6 @@ export default function HeroLogoManager() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.heroLogo) {
-      setFormData({
-        logoUrl: content.heroLogo.logoUrl || "/logo.png",
-        logoPublicId: content.heroLogo.logoPublicId || "",
-        heroImageUrl: content.heroLogo.heroImageUrl || "/alfa-hero.jpg",
-        heroImagePublicId: content.heroLogo.heroImagePublicId || "",
-        title: {
-          ar: content.heroLogo.title?.ar || "ألفا كير",
-          en: content.heroLogo.title?.en || "Alfa Care",
-        },
-        subtitle: {
-          ar: content.heroLogo.subtitle?.ar || "أول سلسلة علاج طبيعي في مصر",
-          en: content.heroLogo.subtitle?.en || "The First Physical Therapy Chain in Egypt",
-        },
-      });
-    }
-  }, [content?.heroLogo]);
 
   // Handle Logo Image Replacement (Cloudinary safe replace)
   const handleLogoUpload = async (e) => {
@@ -410,5 +387,19 @@ export default function HeroLogoManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function HeroLogoManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const heroLogo = content?.heroLogo || {};
+  return (
+    <HeroLogoEditor
+      key={JSON.stringify(heroLogo)}
+      heroLogo={heroLogo}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

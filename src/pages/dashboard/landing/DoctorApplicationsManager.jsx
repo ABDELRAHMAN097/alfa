@@ -83,7 +83,6 @@ export default function DoctorApplicationsManager() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const fetchApplications = useCallback(async () => {
-    setLoading(true);
     try {
       const data = await loadDoctorApplications();
       setApplications(data);
@@ -100,17 +99,44 @@ export default function DoctorApplicationsManager() {
   }, [isArabic]);
 
   useEffect(() => {
-    fetchApplications();
-  }, [fetchApplications]);
+    let active = true;
+    loadDoctorApplications()
+      .then((data) => {
+        if (active) setApplications(data);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch doctor applications:", err);
+        if (active) {
+          toast.error(
+            isArabic
+              ? "حدث خطأ أثناء تحميل طلبات التوظيف"
+              : "Failed to load doctor applications"
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isArabic]);
 
   const handleStatusChange = async (id, newStatus) => {
-    setApplications((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
-    );
-    await updateDoctorApplicationStatus(id, newStatus);
-    toast.success(
-      isArabic ? "تم تحديث حالة الطلب بنجاح" : "Application status updated"
-    );
+    try {
+      await updateDoctorApplicationStatus(id, newStatus);
+      setApplications((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
+      );
+      toast.success(
+        isArabic ? "تم تحديث حالة الطلب بنجاح" : "Application status updated"
+      );
+    } catch (err) {
+      console.error("Status update error:", err);
+      toast.error(
+        isArabic ? "فشل تحديث حالة الطلب" : "Failed to update application status"
+      );
+    }
   };
 
   const handleDelete = async (id) => {
@@ -119,11 +145,18 @@ export default function DoctorApplicationsManager() {
       : "Are you sure you want to delete this application?";
     if (!confirm(confirmMsg)) return;
 
-    setApplications((prev) => prev.filter((item) => item.id !== id));
-    await deleteDoctorApplication(id);
-    toast.success(
-      isArabic ? "تم حذف الطلب بنجاح" : "Application deleted successfully"
-    );
+    try {
+      await deleteDoctorApplication(id);
+      setApplications((prev) => prev.filter((item) => item.id !== id));
+      toast.success(
+        isArabic ? "تم حذف الطلب بنجاح" : "Application deleted successfully"
+      );
+    } catch (err) {
+      console.error("Delete application error:", err);
+      toast.error(
+        isArabic ? "فشل حذف الطلب" : "Failed to delete application"
+      );
+    }
   };
 
   const handleCopyEmail = (email) => {

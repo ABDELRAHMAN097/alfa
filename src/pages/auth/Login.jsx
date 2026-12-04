@@ -22,7 +22,7 @@ import { useI18n } from "@/i18n/i18n/context";
 
 export default function Login() {
   const { locale = "ar" } = useParams();
-  const { t } = useI18n();
+  useI18n();
   const navigate = useNavigate();
   const location = useLocation();
 

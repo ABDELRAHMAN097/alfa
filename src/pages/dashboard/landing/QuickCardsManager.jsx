@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiSave, FiRefreshCw, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
 
-export default function QuickCardsManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const qc = content?.quickCards || {};
-
+function QuickCardsEditor({ qc, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     booking: {
       title: { ar: qc.booking?.title?.ar || "احجز موعداً", en: qc.booking?.title?.en || "Book Appointment" },
@@ -27,12 +24,6 @@ export default function QuickCardsManager() {
   });
 
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.quickCards) {
-      setFormData(content.quickCards);
-    }
-  }, [content?.quickCards]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -453,5 +444,19 @@ export default function QuickCardsManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function QuickCardsManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const qc = content?.quickCards || {};
+  return (
+    <QuickCardsEditor
+      key={JSON.stringify(qc)}
+      qc={qc}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

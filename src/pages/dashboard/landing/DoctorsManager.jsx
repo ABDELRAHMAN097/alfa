@@ -1,13 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiSave, FiRefreshCw, FiPlus, FiTrash2, FiUploadCloud, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
-import { replaceImage, uploadImage } from "@/services/cloudinaryApi";
+import { replaceImage } from "@/services/cloudinaryApi";
 
-export default function DoctorsManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const docs = content?.doctors || {};
-
+function DoctorsEditor({ docs, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     title: { ar: docs.title?.ar || "فريق الأطباء", en: docs.title?.en || "Our Doctors" },
     allDoctorsText: { ar: docs.allDoctorsText?.ar || "كل الدكاترة", en: docs.allDoctorsText?.en || "All Doctors" },
@@ -22,12 +19,6 @@ export default function DoctorsManager() {
 
   const [uploadingIndex, setUploadingIndex] = useState(null);
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.doctors) {
-      setFormData(content.doctors);
-    }
-  }, [content?.doctors]);
 
   // Handle Cloudinary Image Replacement for a doctor
   const handleDoctorImageReplace = async (index, file) => {
@@ -388,5 +379,19 @@ export default function DoctorsManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function DoctorsManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const docs = content?.doctors || {};
+  return (
+    <DoctorsEditor
+      key={JSON.stringify(docs)}
+      docs={docs}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

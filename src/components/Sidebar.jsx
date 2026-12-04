@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { NavLink, Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { HiOutlineChevronDown } from "react-icons/hi";
 import { RiLogoutBoxRLine as LogoutIcon } from "react-icons/ri";
@@ -27,16 +27,9 @@ export default function Sidebar({ isOpen, setIsOpen }) {
   const { user, profile, role, isSuperAdmin, canAccessPage } = useAuth();
   const isArabic = locale !== "en";
 
-  const isCurrentlyInLanding = location.pathname.includes("/dashboard/landing");
-  const [landingOpen, setLandingOpen] = useState(isCurrentlyInLanding || true);
+  const [landingOpen, setLandingOpen] = useState(true);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-
-  useEffect(() => {
-    if (isCurrentlyInLanding) {
-      setLandingOpen(true);
-    }
-  }, [isCurrentlyInLanding]);
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true);

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { toast } from "react-toastify";
-import { FiCheckCircle, FiRotateCw, FiArrowRight, FiMail, FiShield } from "react-icons/fi";
+import { FiRotateCw, FiArrowRight, FiMail, FiShield } from "react-icons/fi";
 
 import {
   verifyCode,

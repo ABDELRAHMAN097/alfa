@@ -213,7 +213,7 @@ function Chip({ icon: Icon, label, className, delay = 0, beat = false }) {
 }
 
 export default function AuthLayout() {
-  const { locale = "ar" } = useParams();
+  useParams();
 
   return (
     <div

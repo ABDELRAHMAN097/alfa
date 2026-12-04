@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { FiSave, FiRefreshCw, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useLandingContent } from "@/context/LandingContentContext";
 
-export default function FooterInfoManager() {
-  const { content, updateSection, resetSection, saving } = useLandingContent();
-  const fData = content?.footer || {};
-
+function FooterInfoEditor({ fData, updateSection, resetSection, saving }) {
   const [formData, setFormData] = useState({
     contactTitle: { ar: fData.contactTitle?.ar || "تواصل معنا", en: fData.contactTitle?.en || "Contact Us" },
     hotline: fData.hotline || "15662",
@@ -23,12 +20,6 @@ export default function FooterInfoManager() {
   });
 
   const [feedback, setFeedback] = useState(null);
-
-  useEffect(() => {
-    if (content?.footer) {
-      setFormData(content.footer);
-    }
-  }, [content?.footer]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -406,5 +397,19 @@ export default function FooterInfoManager() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function FooterInfoManager() {
+  const { content, updateSection, resetSection, saving } = useLandingContent();
+  const fData = content?.footer || {};
+  return (
+    <FooterInfoEditor
+      key={JSON.stringify(fData)}
+      fData={fData}
+      updateSection={updateSection}
+      resetSection={resetSection}
+      saving={saving}
+    />
   );
 }

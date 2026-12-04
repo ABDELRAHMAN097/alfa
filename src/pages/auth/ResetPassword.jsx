@@ -42,7 +42,6 @@ export default function ResetPassword() {
   // If opened via Firebase oobCode link from Gmail
   useEffect(() => {
     if (oobCode) {
-      setVerifyingLink(true);
       verifyFirebaseResetCode(oobCode)
         .then((userEmail) => {
           setTargetEmail(userEmail);

@@ -21,34 +21,86 @@ service cloud.firestore {
       return get(userDocPath()).data;
     }
 
+    function isBlockedOrDisabled() {
+      return userExists() && (
+        currentUserData().get('disabled', false) == true
+        || currentUserData().get('blocked', false) == true
+        || currentUserData().get('status', 'active') in ['disabled', 'blocked', 'suspended']
+      );
+    }
+
     function currentUserRole() {
       return userExists() ? currentUserData().get('role', 'customer') : 'customer';
     }
 
-    // Standardized 3 Dashboard Roles: super_admin, admin, doctor
+    // Standardized Roles: super_admin, admin, doctor, customer
     function isSuperAdmin() {
-      return isSignedIn() && currentUserRole() == 'super_admin';
+      return isSignedIn() && !isBlockedOrDisabled() && currentUserRole() == 'super_admin';
     }
 
     function isDashboardStaff() {
-      return isSignedIn() && currentUserRole() in ['super_admin', 'admin', 'doctor'];
+      return isSignedIn()
+        && !isBlockedOrDisabled()
+        && currentUserRole() in ['super_admin', 'admin', 'doctor'];
+    }
+
+    // Default page access per role (strictly synced with src/config/permissions.js)
+    function roleDefaultPages(role) {
+      return role == 'admin'
+        ? ['dashboard', 'profile', 'users', 'wallet', 'reports']
+        : (role == 'doctor'
+          ? ['dashboard', 'profile', 'reports']
+          : []);
+    }
+
+    function isPageBlocked(pageKey) {
+      return ('blockedPages' in currentUserData() && currentUserData().blockedPages is list)
+        && (pageKey in currentUserData().blockedPages);
+    }
+
+    function isPageAllowed(pageKey) {
+      return ('allowedPages' in currentUserData() && currentUserData().allowedPages is list)
+        ? (pageKey in currentUserData().allowedPages)
+        : (pageKey in roleDefaultPages(currentUserRole()));
     }
 
     // Checks dynamic per-user page permissions stored on users/{uid}
-    // Supports explicit allowedPages & blockedPages set from Users Management
+    // super_admin unconditionally has access to all pages unless account is disabled
     function hasPagePermission(pageKey) {
       return isSuperAdmin() || (
         isDashboardStaff()
-        && (!('blockedPages' in currentUserData()) || !(pageKey in currentUserData().blockedPages))
-        && (!('allowedPages' in currentUserData()) || pageKey in currentUserData().allowedPages)
+        && !isPageBlocked(pageKey)
+        && isPageAllowed(pageKey)
       );
+    }
+
+    function canModifyLandingKeys(keys) {
+      return keys.hasOnly([
+          'heroLogo',
+          'quickCards',
+          'aboutUs',
+          'services',
+          'doctors',
+          'testimonials',
+          'branches',
+          'footer',
+          'updatedAt'
+        ])
+        && (!keys.hasAny(['heroLogo']) || hasPagePermission('landing_hero_logo'))
+        && (!keys.hasAny(['quickCards']) || hasPagePermission('landing_quick_cards'))
+        && (!keys.hasAny(['aboutUs']) || hasPagePermission('landing_about_us'))
+        && (!keys.hasAny(['services']) || hasPagePermission('landing_services'))
+        && (!keys.hasAny(['doctors']) || hasPagePermission('landing_doctors'))
+        && (!keys.hasAny(['testimonials']) || hasPagePermission('landing_testimonials'))
+        && (!keys.hasAny(['branches']) || hasPagePermission('landing_branches'))
+        && (!keys.hasAny(['footer']) || hasPagePermission('landing_footer'));
     }
 
     // =========================
     // Users & Roles Collection
     // =========================
     match /users/{userId} {
-      // Users can read their own profile; only users with 'users' permission can list/read all users
+      // Users can read their own profile (to inspect role/disabled status); users manager can list/read all
       allow get: if isSignedIn() && (request.auth.uid == userId || hasPagePermission('users'));
       allow list: if isSignedIn() && hasPagePermission('users');
 
@@ -59,57 +111,78 @@ service cloud.firestore {
         && request.resource.data.get('role', 'customer') == 'customer'
         && !('allowedPages' in request.resource.data)
         && !('blockedPages' in request.resource.data)
+        && request.resource.data.get('disabled', false) == false
+        && request.resource.data.get('blocked', false) == false
       );
 
-      // Role & page permissions can be updated by Super Admin, or by Admin with 'users' permission (excluding super_admin)
+      // Role & page permissions can be updated by Super Admin, or by Admin with 'users' permission
+      // Non-super_admin cannot modify themselves (no self-privilege escalation) and cannot set/touch super_admin
       // Regular users may only update their own non-privilege profile fields
-      allow update: if isSuperAdmin()
+      allow update: if (
+          isSuperAdmin()
+          && request.resource.data.get('role', 'customer') in ['super_admin', 'admin', 'doctor', 'customer']
+        )
         || (
           hasPagePermission('users')
+          && request.auth.uid != userId
           && resource.data.get('role', 'customer') != 'super_admin'
-          && request.resource.data.get('role', 'customer') != 'super_admin'
+          && request.resource.data.get('role', 'customer') in ['admin', 'doctor', 'customer']
         )
         || (
           isSignedIn()
+          && !isBlockedOrDisabled()
           && request.auth.uid == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'allowedPages', 'blockedPages'])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'role',
+            'allowedPages',
+            'blockedPages',
+            'disabled',
+            'blocked',
+            'status',
+            'isAdmin',
+            'uid'
+          ])
         );
 
-      allow delete: if isSuperAdmin();
+      allow delete: if isSuperAdmin() && request.auth.uid != userId;
     }
 
     // =========================
     // Landing Content & Settings
     // =========================
     match /settings/{docId} {
-      // Public visitors read landing page content
+      // Public visitors read landing page content & public settings
       allow read: if true;
 
-      // Only Super Admin or users explicitly granted a Landing / Settings page permission can write
-      allow write: if isSuperAdmin()
+      // landing_content updates must match either 'setting' permission or exact landing section permissions
+      allow create: if isSuperAdmin()
         || hasPagePermission('setting')
-        || hasPagePermission('landing_hero_logo')
-        || hasPagePermission('landing_quick_cards')
-        || hasPagePermission('landing_about_us')
-        || hasPagePermission('landing_services')
-        || hasPagePermission('landing_doctors')
-        || hasPagePermission('landing_testimonials')
-        || hasPagePermission('landing_branches')
-        || hasPagePermission('landing_footer');
+        || (docId == 'landing_content' && canModifyLandingKeys(request.resource.data.keys()));
+
+      allow update: if isSuperAdmin()
+        || hasPagePermission('setting')
+        || (docId == 'landing_content' && canModifyLandingKeys(request.resource.data.diff(resource.data).affectedKeys()));
+
+      allow delete: if isSuperAdmin() || hasPagePermission('setting');
     }
 
     // =========================
     // Doctor Job Applications
     // =========================
     match /doctor_applications/{applicationId} {
-      // Only authenticated users can submit a job application with their own UID
+      // Only active authenticated users can submit a job application bound to their own UID with pending status
       allow create: if isSignedIn()
+        && !isBlockedOrDisabled()
         && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.get('status', 'pending') == 'pending'
         && request.resource.data.email is string
+        && request.resource.data.email.size() > 3
         && request.resource.data.phone is string
-        && request.resource.data.message is string;
+        && request.resource.data.phone.size() >= 10
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10;
 
-      // Only Super Admin (or explicitly granted user) can read, update status, or delete applications
+      // Only Super Admin or users explicitly granted 'landing_doctor_applications' permission can read/manage
       allow read, update, delete: if hasPagePermission('landing_doctor_applications');
     }
 
@@ -125,11 +198,10 @@ service cloud.firestore {
     }
 
     // =========================
-    // OTP Verification Codes
+    // OTP Verification Codes (Server/Admin SDK only)
     // =========================
     match /otp_codes/{docId} {
-      allow read, create, update: if true;
-      allow delete: if isSuperAdmin();
+      allow read, write: if false;
     }
   }
 }

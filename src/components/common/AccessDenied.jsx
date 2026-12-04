@@ -5,7 +5,6 @@ import { useAuth } from "@/context/AuthContext";
 export default function AccessDenied({
   title = "عذراً! غير مصرح لك بالدخول",
   message = "لا تمتلك الصلاحيات الكافية للوصول إلى هذه الصفحة أو تعديل محتواها. هذا الإجراء مسجل ومحمي أمنياً.",
-  requiredRole = "super_admin",
 }) {
   const { locale = "ar" } = useParams();
   const { role, user } = useAuth();

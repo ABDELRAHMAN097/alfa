@@ -39,8 +39,8 @@ function writeLocalApplications(items) {
  * Requires an authenticated user account.
  * Accepts any text message (plain text, links, CV URLs, etc.).
  */
-export async function submitDoctorApplication({ email, phone, message, userId, userName }) {
-  const activeUid = auth?.currentUser?.uid || userId;
+export async function submitDoctorApplication({ email, phone, message, userName }) {
+  const activeUid = auth?.currentUser?.uid;
   if (!activeUid) {
     throw new Error("يجب إنشاء حساب وتسجيل الدخول أولاً لإرسال طلب التوظيف");
   }
@@ -75,21 +75,17 @@ export async function submitDoctorApplication({ email, phone, message, userId, u
   };
 
   if (db) {
-    try {
-      const docRef = await addDoc(collection(db, COLLECTION_NAME), {
-        applicantUid: activeUid,
-        applicantName: cleanName,
-        email: cleanEmail,
-        phone: cleanPhone,
-        message: cleanMessage,
-        status: "pending",
-        createdAt: serverTimestamp(),
-        createdAtIso: nowIso,
-      });
-      localRecord.id = docRef.id;
-    } catch (err) {
-      console.warn("Firestore doctor application submit failed, kept locally:", err);
-    }
+    const docRef = await addDoc(collection(db, COLLECTION_NAME), {
+      applicantUid: activeUid,
+      applicantName: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      message: cleanMessage,
+      status: "pending",
+      createdAt: serverTimestamp(),
+      createdAtIso: nowIso,
+    });
+    localRecord.id = docRef.id;
   }
 
   const existing = readLocalApplications();
@@ -108,44 +104,39 @@ export async function loadDoctorApplications() {
     return localItems;
   }
 
-  try {
-    const q = query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"));
-    const snapshot = await getDocs(q);
+  const q = query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"));
+  const snapshot = await getDocs(q);
 
-    const firestoreItems = snapshot.docs.map((docSnap) => {
-      const data = docSnap.data();
-      let createdAt = data.createdAtIso || "";
-      if (!createdAt && data.createdAt?.toDate) {
-        createdAt = data.createdAt.toDate().toISOString();
-      }
-      return {
-        id: docSnap.id,
-        applicantUid: data.applicantUid || "",
-        applicantName: data.applicantName || "",
-        email: data.email || "",
-        phone: data.phone || "",
-        message: data.message || "",
-        status: data.status || "pending",
-        createdAt: createdAt || new Date().toISOString(),
-      };
-    });
+  const firestoreItems = snapshot.docs.map((docSnap) => {
+    const data = docSnap.data();
+    let createdAt = data.createdAtIso || "";
+    if (!createdAt && data.createdAt?.toDate) {
+      createdAt = data.createdAt.toDate().toISOString();
+    }
+    return {
+      id: docSnap.id,
+      applicantUid: data.applicantUid || "",
+      applicantName: data.applicantName || "",
+      email: data.email || "",
+      phone: data.phone || "",
+      message: data.message || "",
+      status: data.status || "pending",
+      createdAt: createdAt || new Date().toISOString(),
+    };
+  });
 
-    // Merge any unsynced local-only entries (e.g. created while offline)
-    const firestoreIds = new Set(firestoreItems.map((i) => i.id));
-    const localOnly = localItems.filter(
-      (i) => String(i.id).startsWith("local_") && !firestoreIds.has(i.id)
-    );
+  // Merge any unsynced local-only entries (e.g. created while offline)
+  const firestoreIds = new Set(firestoreItems.map((i) => i.id));
+  const localOnly = localItems.filter(
+    (i) => String(i.id).startsWith("local_") && !firestoreIds.has(i.id)
+  );
 
-    const merged = [...localOnly, ...firestoreItems].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+  const merged = [...localOnly, ...firestoreItems].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 
-    writeLocalApplications(merged);
-    return merged;
-  } catch (err) {
-    console.warn("Firestore doctor applications load error, using local cache:", err);
-    return localItems;
-  }
+  writeLocalApplications(merged);
+  return merged;
 }
 
 /**
@@ -154,21 +145,17 @@ export async function loadDoctorApplications() {
 export async function updateDoctorApplicationStatus(id, status) {
   if (!id) return;
 
+  if (db && !String(id).startsWith("local_")) {
+    await updateDoc(doc(db, COLLECTION_NAME, id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
   const updatedLocal = readLocalApplications().map((item) =>
     item.id === id ? { ...item, status } : item
   );
   writeLocalApplications(updatedLocal);
-
-  if (db && !String(id).startsWith("local_")) {
-    try {
-      await updateDoc(doc(db, COLLECTION_NAME, id), {
-        status,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      console.warn("Firestore status update error:", err);
-    }
-  }
 }
 
 /**
@@ -177,14 +164,10 @@ export async function updateDoctorApplicationStatus(id, status) {
 export async function deleteDoctorApplication(id) {
   if (!id) return;
 
+  if (db && !String(id).startsWith("local_")) {
+    await deleteDoc(doc(db, COLLECTION_NAME, id));
+  }
+
   const filtered = readLocalApplications().filter((item) => item.id !== id);
   writeLocalApplications(filtered);
-
-  if (db && !String(id).startsWith("local_")) {
-    try {
-      await deleteDoc(doc(db, COLLECTION_NAME, id));
-    } catch (err) {
-      console.warn("Firestore delete application error:", err);
-    }
-  }
 }
