@@ -15,7 +15,6 @@ import { FcGoogle } from "react-icons/fc";
 import {
   loginWithEmail,
   signInWithGoogle,
-  loginAsDemo,
   getAuthErrorMessage,
 } from "@/services/authService";
 import { loginSchema } from "@/validations/authSchemas";
@@ -41,9 +40,15 @@ export default function Login() {
     onSubmit: async (values) => {
       setLoading(true);
       try {
-        await loginWithEmail(values.email.trim(), values.password);
+        const user = await loginWithEmail(values.email.trim(), values.password);
+
         toast.success("أهلاً بك مجدداً! تم تسجيل الدخول بنجاح.");
-        navigate(`/${locale}/dashboard`);
+
+        if (user?.role === "admin" || user?.role === "super_admin") {
+          navigate(`/${locale}/dashboard`);
+        } else {
+          navigate(`/${locale}`);
+        }
       } catch (error) {
         console.error("Login error:", error);
         toast.error(getAuthErrorMessage(error));
@@ -94,11 +99,10 @@ export default function Login() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-3 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] text-right ${
-                formik.touched.email && formik.errors.email
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-3 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] text-right ${formik.touched.email && formik.errors.email
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
-              }`}
+                }`}
             />
           </div>
           {formik.touched.email && formik.errors.email && (
@@ -131,11 +135,10 @@ export default function Login() {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={loading}
-              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-9 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${
-                formik.touched.password && formik.errors.password
+              className={`w-full h-9.5 bg-gray-800/80 border rounded-xl pr-9 pl-9 text-xs sm:text-sm text-white placeholder-gray-500 outline-none transition focus:ring-1 focus:ring-[#88a531] ${formik.touched.password && formik.errors.password
                   ? "border-red-500 focus:border-red-500"
                   : "border-gray-700 focus:border-[#88a531]"
-              }`}
+                }`}
             />
             <button
               type="button"
