@@ -10,7 +10,6 @@ import ar from "./locales/ar.json";
 import en from "./locales/en.json";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./constant";
 import { I18nContext } from "./context";
-import { ToastContainer } from "react-toastify";
 import ScrollToTop from "@/components/common/ScrollToTop";
 import { useEffect } from "react";
 
@@ -139,18 +138,6 @@ const I18nProvider = () => {
         <meta name="description" content={description} />
       </Helmet>
       <Outlet />
-      <ToastContainer
-        position="top-left"
-        autoClose={4000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={dir === "rtl"}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="dark"
-      />
 
     </I18nContext.Provider>
   );

@@ -78,9 +78,13 @@ export default function Register() {
   const handleGoogleSignUp = async () => {
     setGoogleLoading(true);
     try {
-      await signInWithGoogle();
+      const result = await signInWithGoogle();
       toast.success("تم تسجيل الدخول عبر Google بنجاح!");
-      navigate(`/${locale}/dashboard`);
+      if (result?.canAccessDashboard) {
+        navigate(`/${locale}/dashboard`);
+      } else {
+        navigate(`/${locale}`);
+      }
     } catch (error) {
       console.error("Google sign up error:", error);
       toast.error(getAuthErrorMessage(error));

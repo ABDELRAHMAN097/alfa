@@ -7,6 +7,7 @@ import { logout as apiLogout } from "@/services/authService";
 import {
   ROLES,
   DASHBOARD_ROLES,
+  normalizeRole,
   canUserAccessPage,
   getEffectiveAllowedPages,
 } from "@/config/permissions";
@@ -32,7 +33,7 @@ export function AuthProvider({ children }) {
               displayName: parsed.name || parsed.displayName,
             });
             setProfile(parsed);
-            setRole(parsed.role || ROLES.CUSTOMER);
+            setRole(normalizeRole(parsed.role, parsed.isAdmin));
             return;
           }
         }
@@ -47,7 +48,7 @@ export function AuthProvider({ children }) {
     setUser(firebaseUser);
     try {
       const userDoc = await getUserProfile(firebaseUser.uid, firebaseUser.email);
-      const userRole = userDoc?.role || ROLES.CUSTOMER;
+      const userRole = normalizeRole(userDoc?.role, userDoc?.isAdmin);
       setProfile(userDoc || { uid: firebaseUser.uid, email: firebaseUser.email });
       setRole(userRole);
     } catch (e) {
@@ -69,7 +70,7 @@ export function AuthProvider({ children }) {
             displayName: parsed.name || parsed.displayName,
           });
           setProfile(parsed);
-          setRole(parsed.role || ROLES.CUSTOMER);
+          setRole(normalizeRole(parsed.role, parsed.isAdmin));
         }
       }
     } catch (e) {}
@@ -111,9 +112,10 @@ export function AuthProvider({ children }) {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          const merged = { id: snap.id, uid: user.uid, ...data };
+          const normalized = normalizeRole(data.role, data.isAdmin);
+          const merged = { id: snap.id, uid: user.uid, ...data, role: normalized };
           setProfile(merged);
-          setRole(data.role || ROLES.CUSTOMER);
+          setRole(normalized);
         }
       },
       (err) => {

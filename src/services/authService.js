@@ -23,6 +23,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/config/firebase";
 import { getSearchFields } from "@/services/userUtils";
+import { ROLES, DASHBOARD_ROLES, normalizeRole } from "@/config/permissions";
 
 // DEMO ACCOUNTS for instant testing / fallback
 export const DEMO_USERS = {
@@ -109,6 +110,60 @@ export async function registerWithEmail({ name, email, password, phone }) {
 }
 
 /**
+ * Resolve fresh user profile & role from Firestore (with UID / email fallback)
+ */
+async function resolveUserProfileFromFirestore(uid, email) {
+  if (!db || !uid) return { uid, email, role: ROLES.CUSTOMER };
+
+  try {
+    const directRef = doc(db, "users", uid);
+    const directSnap = await getDoc(directRef);
+    if (directSnap.exists()) {
+      const data = directSnap.data();
+      return {
+        id: directSnap.id,
+        uid,
+        ...data,
+        role: normalizeRole(data.role, data.isAdmin),
+      };
+    }
+
+    if (email) {
+      const cleanEmail = email.trim().toLowerCase();
+      const qEmail = query(collection(db, "users"), where("email", "==", cleanEmail));
+      const emailSnap = await getDocs(qEmail);
+      if (!emailSnap.empty) {
+        const docSnap = emailSnap.docs[0];
+        const data = docSnap.data();
+        return {
+          id: docSnap.id,
+          uid,
+          ...data,
+          role: normalizeRole(data.role, data.isAdmin),
+        };
+      }
+    }
+
+    const qUid = query(collection(db, "users"), where("uid", "==", uid));
+    const uidSnap = await getDocs(qUid);
+    if (!uidSnap.empty) {
+      const docSnap = uidSnap.docs[0];
+      const data = docSnap.data();
+      return {
+        id: docSnap.id,
+        uid,
+        ...data,
+        role: normalizeRole(data.role, data.isAdmin),
+      };
+    }
+  } catch (err) {
+    console.warn("Could not resolve profile from Firestore:", err);
+  }
+
+  return { uid, email, role: ROLES.CUSTOMER };
+}
+
+/**
  * Login with Email & Password
  */
 export async function loginWithEmail(email, password) {
@@ -131,6 +186,7 @@ export async function loginWithEmail(email, password) {
   if (matchedDemoUser) {
     localStorage.setItem("talep_user", JSON.stringify(matchedDemoUser));
     localStorage.setItem("token", "demo-token-" + Date.now());
+    const resolvedRole = normalizeRole(matchedDemoUser.role);
     return {
       user: {
         uid: matchedDemoUser.uid,
@@ -138,6 +194,8 @@ export async function loginWithEmail(email, password) {
         displayName: matchedDemoUser.displayName,
       },
       profile: matchedDemoUser,
+      role: resolvedRole,
+      canAccessDashboard: DASHBOARD_ROLES.includes(resolvedRole),
     };
   }
 
@@ -149,7 +207,16 @@ export async function loginWithEmail(email, password) {
     const user = credential.user;
 
     localStorage.setItem("token", user.accessToken || "token-" + Date.now());
-    return credential;
+    const profileData = await resolveUserProfileFromFirestore(user.uid, user.email);
+    const resolvedRole = normalizeRole(profileData?.role, profileData?.isAdmin);
+    localStorage.setItem("talep_user", JSON.stringify(profileData));
+
+    return {
+      user,
+      profile: profileData,
+      role: resolvedRole,
+      canAccessDashboard: DASHBOARD_ROLES.includes(resolvedRole),
+    };
   } catch (error) {
     // If Firebase signIn failed (e.g. invalid credentials because of password reset),
     // and password matches the newly reset password:
@@ -160,7 +227,10 @@ export async function loginWithEmail(email, password) {
           const q = query(collection(db, "users"), where("email", "==", cleanEmail));
           const snap = await getDocs(q);
           if (!snap.empty) {
-            profileData = snap.docs[0].data();
+            profileData = {
+              id: snap.docs[0].id,
+              ...snap.docs[0].data(),
+            };
           }
         }
       } catch (e) {
@@ -184,9 +254,12 @@ export async function loginWithEmail(email, password) {
           uid: "user-" + cleanEmail.replace(/[^a-zA-Z0-9]/g, "_"),
           email: cleanEmail,
           name: cleanEmail.split("@")[0],
-          role: "customer",
+          role: ROLES.CUSTOMER,
         };
       }
+
+      const resolvedRole = normalizeRole(profileData.role, profileData.isAdmin);
+      profileData.role = resolvedRole;
 
       localStorage.setItem("talep_user", JSON.stringify(profileData));
       localStorage.setItem("token", "token-reset-" + Date.now());
@@ -198,6 +271,8 @@ export async function loginWithEmail(email, password) {
           displayName: profileData.name || profileData.displayName,
         },
         profile: profileData,
+        role: resolvedRole,
+        canAccessDashboard: DASHBOARD_ROLES.includes(resolvedRole),
       };
     }
 
@@ -214,6 +289,7 @@ export async function loginAsDemo(role = "admin") {
   const demoData = DEMO_USERS[role] || DEMO_USERS.admin;
   localStorage.setItem("talep_user", JSON.stringify(demoData));
   localStorage.setItem("token", "demo-token-" + Date.now());
+  const resolvedRole = normalizeRole(demoData.role);
   return {
     user: {
       uid: demoData.uid,
@@ -221,6 +297,8 @@ export async function loginAsDemo(role = "admin") {
       displayName: demoData.displayName,
     },
     profile: demoData,
+    role: resolvedRole,
+    canAccessDashboard: DASHBOARD_ROLES.includes(resolvedRole),
   };
 }
 
@@ -249,7 +327,7 @@ export async function signInWithGoogle() {
           name: displayName,
           email: user.email,
           phone: user.phoneNumber || "",
-          role: "customer",
+          role: ROLES.CUSTOMER,
           ...searchFields,
           createdAt: serverTimestamp(),
         });
@@ -259,7 +337,16 @@ export async function signInWithGoogle() {
     }
 
     localStorage.setItem("token", user.accessToken || "google-token");
-    return result;
+    const profileData = await resolveUserProfileFromFirestore(user.uid, user.email);
+    const resolvedRole = normalizeRole(profileData?.role, profileData?.isAdmin);
+    localStorage.setItem("talep_user", JSON.stringify(profileData));
+
+    return {
+      user,
+      profile: profileData,
+      role: resolvedRole,
+      canAccessDashboard: DASHBOARD_ROLES.includes(resolvedRole),
+    };
   } catch (error) {
     console.error("Google sign in error:", error);
     throw error;

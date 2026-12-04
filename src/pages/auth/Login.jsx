@@ -40,11 +40,9 @@ export default function Login() {
     onSubmit: async (values) => {
       setLoading(true);
       try {
-        const user = await loginWithEmail(values.email.trim(), values.password);
-
+        const result = await loginWithEmail(values.email.trim(), values.password);
         toast.success("أهلاً بك مجدداً! تم تسجيل الدخول بنجاح.");
-
-        if (user?.role === "admin" || user?.role === "super_admin") {
+        if (result?.canAccessDashboard) {
           navigate(`/${locale}/dashboard`);
         } else {
           navigate(`/${locale}`);
@@ -61,9 +59,13 @@ export default function Login() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      await signInWithGoogle();
+      const result = await signInWithGoogle();
       toast.success("تم تسجيل الدخول عبر Google بنجاح!");
-      navigate(`/${locale}/dashboard`);
+      if (result?.canAccessDashboard) {
+        navigate(`/${locale}/dashboard`);
+      } else {
+        navigate(`/${locale}`);
+      }
     } catch (error) {
       console.error("Google sign in error:", error);
       toast.error(getAuthErrorMessage(error));

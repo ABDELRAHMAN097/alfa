@@ -9,6 +9,7 @@ import {
   sendVerificationCode,
   getAuthErrorMessage,
 } from "@/services/authService";
+import { useAuth } from "@/context/AuthContext";
 
 const CODE_LENGTH = 6;
 const COOLDOWN_SECONDS = 60;
@@ -17,6 +18,7 @@ export default function VerifyCode() {
   const { locale = "ar" } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { canAccessDashboard } = useAuth();
 
   const email =
     location.state?.email ||
@@ -97,8 +99,10 @@ export default function VerifyCode() {
           replace: true,
           state: { email, verified: true, code: fullCode },
         });
-      } else {
+      } else if (canAccessDashboard) {
         navigate(`/${locale}/dashboard`, { replace: true });
+      } else {
+        navigate(`/${locale}`, { replace: true });
       }
     } catch (error) {
       console.error("Verification error:", error);
@@ -118,9 +122,7 @@ export default function VerifyCode() {
     try {
       await sendVerificationCode(email, purpose);
       setCooldown(COOLDOWN_SECONDS);
-      toast.success("تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني (Gmail). يرجى التحقق من صندوق الوارد.", {
-        autoClose: 7000,
-      });
+      toast.success("تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني (Gmail). يرجى التحقق من صندوق الوارد.");
     } catch (error) {
       toast.error(getAuthErrorMessage(error));
     } finally {

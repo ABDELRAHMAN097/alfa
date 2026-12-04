@@ -1,81 +1,114 @@
-import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  updateDoc,
+  collection,
+  query,
+  where,
+  getDocs,
+} from "firebase/firestore";
 import { db } from "@/config/firebase";
 import { DEMO_USERS } from "./authService";
+import { ROLES, normalizeRole } from "@/config/permissions";
 
 /**
- * Fetch user profile from Firestore or LocalStorage
- * Checks by UID first, and falls back to querying by email or phone
+ * Fetch user profile from Firestore (source of truth for real users),
+ * falling back to localStorage only for offline/demo sessions.
  */
 export async function getUserProfile(uid, userEmail = null) {
   if (!uid) return null;
 
-  // 1. Check demo users first
+  // 1. Check demo users
   for (const key of Object.keys(DEMO_USERS)) {
     if (DEMO_USERS[key].uid === uid) {
       return DEMO_USERS[key];
     }
   }
 
-  // 2. Check LocalStorage cache
-  try {
-    const saved = localStorage.getItem("talep_user");
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.uid === uid) return parsed;
-    }
-  } catch (e) {
-    // Ignore JSON parse error
-  }
-
-  // 3. Check Firestore by doc ID = uid
+  // 2. Always fetch fresh from Firestore FIRST for real Firebase users
   try {
     if (db) {
+      // 2a. Direct lookup by document ID == uid
       const ref = doc(db, "users", uid);
       const snap = await getDoc(ref);
       if (snap.exists()) {
         const data = snap.data();
-        return {
+        const resolved = {
           id: snap.id,
+          uid,
           ...data,
-          role: data.role || (data.isAdmin ? "admin" : "customer"),
+          role: normalizeRole(data.role, data.isAdmin),
         };
+        try {
+          localStorage.setItem("talep_user", JSON.stringify(resolved));
+        } catch {}
+        return resolved;
       }
 
-      // 4. Fallback: Search Firestore by email if document ID is an Auto-ID
+      // 2b. Fallback: Query by email (for Auto-ID docs in Firestore)
       if (userEmail) {
         const cleanEmail = userEmail.trim().toLowerCase();
-        const qEmail = query(collection(db, "users"), where("email", "==", cleanEmail));
+        const qEmail = query(
+          collection(db, "users"),
+          where("email", "==", cleanEmail)
+        );
         const emailSnap = await getDocs(qEmail);
         if (!emailSnap.empty) {
-          const docData = emailSnap.docs[0].data();
-          return {
-            id: emailSnap.docs[0].id,
+          const docSnap = emailSnap.docs[0];
+          const docData = docSnap.data();
+          const resolved = {
+            id: docSnap.id,
+            uid,
             ...docData,
-            role: docData.role || (docData.isAdmin ? "admin" : "customer"),
+            role: normalizeRole(docData.role, docData.isAdmin),
           };
+          try {
+            localStorage.setItem("talep_user", JSON.stringify(resolved));
+          } catch {}
+          return resolved;
         }
       }
 
-      // 5. Fallback: Search Firestore by uid field inside document
+      // 2c. Fallback: Query by `uid` field inside Auto-ID doc
       const qUid = query(collection(db, "users"), where("uid", "==", uid));
       const uidSnap = await getDocs(qUid);
       if (!uidSnap.empty) {
-        const docData = uidSnap.docs[0].data();
-        return {
-          id: uidSnap.docs[0].id,
+        const docSnap = uidSnap.docs[0];
+        const docData = docSnap.data();
+        const resolved = {
+          id: docSnap.id,
+          uid,
           ...docData,
-          role: docData.role || (docData.isAdmin ? "admin" : "customer"),
+          role: normalizeRole(docData.role, docData.isAdmin),
         };
+        try {
+          localStorage.setItem("talep_user", JSON.stringify(resolved));
+        } catch {}
+        return resolved;
       }
     }
   } catch (error) {
     console.warn("Could not fetch user profile from Firestore:", error);
   }
 
+  // 3. Offline fallback: LocalStorage cache
+  try {
+    const saved = localStorage.getItem("talep_user");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.uid === uid) {
+        return {
+          ...parsed,
+          role: normalizeRole(parsed.role, parsed.isAdmin),
+        };
+      }
+    }
+  } catch (e) {}
+
   // Default fallback profile
   return {
     uid,
-    role: "customer",
+    role: ROLES.CUSTOMER,
     name: "مستخدم ألفا كير",
   };
 }

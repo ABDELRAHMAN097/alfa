@@ -1,6 +1,5 @@
 import { Navigate, Outlet, useParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import AccessDenied from "@/components/common/AccessDenied";
 
 export default function DashboardGuard({ children }) {
   const { user, canAccessDashboard, loading } = useAuth();
@@ -27,18 +26,9 @@ export default function DashboardGuard({ children }) {
     return <Navigate to={`/${locale}/login`} replace />;
   }
 
-  // Logged in but not in DASHBOARD_ROLES (e.g. customer)
+  // Logged in but not in DASHBOARD_ROLES (e.g. customer) -> keep on main Landing Page
   if (!canAccessDashboard) {
-    return (
-      <AccessDenied
-        title={isArabic ? "دخول الداشبورد محظور" : "Dashboard Access Denied"}
-        message={
-          isArabic
-            ? "لوحة التحكم مخصصة فقط للأدوار المعتمدة (سوبر أدمن، أدمن، دكتور). حسابك الحالي لا يمتلك صلاحية الدخول."
-            : "The dashboard is restricted to authorized roles (Super Admin, Admin, Doctor). Your current account does not have access."
-        }
-      />
-    );
+    return <Navigate to={`/${locale}`} replace />;
   }
 
   return children || <Outlet />;

@@ -23,7 +23,7 @@ import {
 } from "@/services/userUtils";
 import { ROLES, getEffectiveAllowedPages } from "@/config/permissions";
 
-export const USERS_PAGE_SIZE = 25;
+export const USERS_PAGE_SIZE = 10;
 
 const DEMO_LIST = Object.values(DEMO_USERS).map((u) => ({
   id: u.uid,

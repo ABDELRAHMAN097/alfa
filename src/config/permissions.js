@@ -11,6 +11,32 @@ export const DASHBOARD_ROLES = [
   ROLES.DOCTOR,
 ];
 
+/**
+ * Normalizes role strings from Firestore / manual edits (handles casing/spaces/variants).
+ */
+export function normalizeRole(rawRole, isAdminFlag = false) {
+  if (!rawRole && isAdminFlag) return ROLES.ADMIN;
+  const clean = String(rawRole || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
+  if (
+    clean === "super_admin" ||
+    clean === "superadmin" ||
+    clean === "super"
+  ) {
+    return ROLES.SUPER_ADMIN;
+  }
+  if (clean === "admin" || clean === "administrator") {
+    return ROLES.ADMIN;
+  }
+  if (clean === "doctor" || clean === "dr") {
+    return ROLES.DOCTOR;
+  }
+  return ROLES.CUSTOMER;
+}
+
 export const ROLE_META = {
   super_admin: {
     key: "super_admin",
@@ -186,7 +212,7 @@ export function getDefaultAllowedPagesForRole(role) {
  * Resolves the effective allowed page keys array for a user document.
  */
 export function getEffectiveAllowedPages(userDoc) {
-  const role = userDoc?.role || ROLES.CUSTOMER;
+  const role = normalizeRole(userDoc?.role, userDoc?.isAdmin);
 
   if (!DASHBOARD_ROLES.includes(role)) {
     return [];
@@ -216,7 +242,7 @@ export function getEffectiveAllowedPages(userDoc) {
  */
 export function canUserAccessPage(userDoc, pageKey) {
   if (!userDoc || !pageKey) return false;
-  const role = userDoc.role;
+  const role = normalizeRole(userDoc.role, userDoc.isAdmin);
   if (!role || !DASHBOARD_ROLES.includes(role)) return false;
   if (role === ROLES.SUPER_ADMIN) return true;
 

@@ -27,9 +27,7 @@ export default function ForgotPassword() {
       const identifier = values.email.trim();
       try {
         await sendVerificationCode(identifier, "reset");
-        toast.success("تم إرسال رمز التحقق إلى بريدك الإلكتروني بنجاح! يرجى مراجعة صندوق الوارد في Gmail.", {
-          autoClose: 7000,
-        });
+        toast.success("تم إرسال رمز التحقق إلى بريدك الإلكتروني بنجاح! يرجى مراجعة صندوق الوارد في Gmail.");
         navigate(`/${locale}/verify-code`, {
           state: {
             email: identifier,
